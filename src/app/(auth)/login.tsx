@@ -24,7 +24,7 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
-        <AuthHeader subtitle="Accedi alla tua squadra" />
+        <AuthHeader subtitle="Accedi alla tua squadra" showMotto />
         <Field
           label="Email"
           value={email}
