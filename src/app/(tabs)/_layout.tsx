@@ -23,6 +23,7 @@ export default function TabsLayout() {
 
   const headerRight = () => (
     <View style={{ flexDirection: 'row', marginRight: 8 }}>
+      <HeaderIcon name="swap-horizontal-outline" onPress={() => router.push('/my-teams')} />
       <HeaderIcon name="notifications-outline" badge={unread} onPress={() => router.push('/notifications')} />
       <HeaderIcon name="person-circle-outline" onPress={() => router.push('/profile')} />
     </View>

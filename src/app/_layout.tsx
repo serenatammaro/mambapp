@@ -67,6 +67,7 @@ function RootNavigator() {
       </Stack.Protected>
 
       <Stack.Protected guard={hasTeam}>
+        <Stack.Screen name="my-teams" options={{ title: 'Le tue squadre' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="event/new" options={{ title: 'Nuovo evento', presentation: 'modal' }} />
         <Stack.Screen name="event/[id]" options={{ title: 'Evento' }} />
@@ -95,7 +96,8 @@ function RootNavigator() {
 }
 
 /**
- * Dopo l'accesso si arriva sempre sulla Home (o su "La tua squadra" se non si ha una squadra).
+ * Dopo l'accesso (e all'apertura dell'app) si arriva su "Le tue squadre", da cui si sceglie la squadra;
+ * chi non ha ancora una squadra arriva su "La tua squadra". Appena creata la prima squadra si entra direttamente.
  * La guida "Come funziona" non si apre da sola: e' linkata in "La tua squadra" e nella Home.
  */
 function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean) {
@@ -107,12 +109,20 @@ function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean) {
     const state = !loggedIn ? 'out' : hasTeam ? 'team' : 'no-team';
     if (previous.current === state) return;
     const firstCheck = previous.current === null;
+    const wasNoTeam = previous.current === 'no-team';
     previous.current = state;
     if (state === 'out') return;
 
     setTimeout(() => {
-      // appena entrati (o se all'avvio si e' rimasti sulla guida) si va alla schermata principale
-      if (!firstCheck || pathname === '/guide') router.replace(hasTeam ? '/' : '/onboarding');
+      if (state === 'no-team') {
+        if (!firstCheck || pathname === '/guide') router.replace('/onboarding');
+      } else if (wasNoTeam) {
+        // prima squadra appena creata o approvata: si entra subito
+        router.replace('/');
+      } else if (!firstCheck || pathname === '/' || pathname === '/guide') {
+        // dopo il login o all'apertura dell'app: elenco delle proprie squadre
+        router.replace('/my-teams');
+      }
     }, 0);
   }, [ready, loggedIn, hasTeam, pathname]);
 }
