@@ -5,11 +5,12 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTeam } from '@/hooks/useTeam';
 import { formatDate } from '@/lib/format';
-import { supabase } from '@/lib/supabase';
+import { errorMessage, supabase } from '@/lib/supabase';
 import { roleLabels, SPORT_LABELS, squadSummaryText, Team, TeamMember } from '@/lib/types';
 import { Avatar } from './Avatar';
 import { TeamLogo } from './TeamLogo';
-import { Badge, Button, Card, colors, Empty, Muted, styles } from './ui';
+import { PLAN_DESCRIPTIONS, PLAN_LABELS, Plan } from '@/lib/plans';
+import { Badge, Button, Card, colors, confirmAction, Empty, Muted, Segmented, showMessage, styles } from './ui';
 
 export type AdminTeam = Team & { team_members: TeamMember[] };
 
@@ -32,9 +33,18 @@ export function filterTeams(teams: AdminTeam[], filter: string): AdminTeam[] {
   );
 }
 
-export function AdminTeamsList({ teams }: { teams: AdminTeam[] }) {
+export function AdminTeamsList({ teams, onChanged }: { teams: AdminTeam[]; onChanged?: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const { memberships, selectTeam } = useTeam();
+  async function changePlan(t: AdminTeam, plan: Plan) {
+    if (plan === t.plan) return;
+    const ok = await confirmAction(`Piano «${PLAN_LABELS[plan]}» per ${t.name}?`, PLAN_DESCRIPTIONS[plan], 'Cambia');
+    if (!ok) return;
+    const { error } = await supabase.rpc('admin_set_team_plan', { p_team: t.id, p_plan: plan });
+    if (error) return showMessage('Errore', errorMessage(error));
+    onChanged?.();
+  }
+
   if (!teams.length) return <Empty text="Nessuna squadra trovata" />;
 
   return (
@@ -49,7 +59,10 @@ export function AdminTeamsList({ teams }: { teams: AdminTeam[] }) {
             <Pressable onPress={() => setOpenId(open ? null : t.id)} style={[styles.row, { gap: 12 }]} accessibilityRole="button" accessibilityState={{ expanded: open }}>
               <TeamLogo uri={t.logo_url} name={t.name} teamColors={t.colors} size={40} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{t.name}</Text>
+                <View style={[styles.row, { gap: 6, flexWrap: 'wrap' }]}>
+                  <Text style={styles.cardTitle}>{t.name}</Text>
+                  <Badge text={PLAN_LABELS[t.plan ?? 'free']} tone={t.plan === 'founder' ? 'success' : t.plan === 'pro' ? 'warning' : 'neutral'} />
+                </View>
                 <Muted style={{ fontSize: 12 }}>
                   {SPORT_LABELS[t.sport]} · {squadSummaryText(t.team_members)}{pending ? ` · ${pending} in attesa` : ''} · dal {formatDate(t.created_at)}
                 </Muted>
@@ -60,6 +73,12 @@ export function AdminTeamsList({ teams }: { teams: AdminTeam[] }) {
             {open && (
               <View style={{ marginTop: 10, gap: 8 }}>
                 <Muted style={{ fontSize: 12 }}>Codice invito: {t.invite_code}</Muted>
+                <Muted style={{ fontSize: 12 }}>Piano</Muted>
+                <Segmented
+                  options={(['free', 'pro', 'founder'] as Plan[]).map((p) => ({ value: p, label: PLAN_LABELS[p] }))}
+                  value={t.plan ?? 'free'}
+                  onChange={(p) => changePlan(t, p)}
+                />
                 {t.team_members
                   .slice()
                   .sort((a, b) => (a.profile?.username ?? '').localeCompare(b.profile?.username ?? ''))

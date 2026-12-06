@@ -6,6 +6,7 @@ import { TeamColorPicker } from '@/components/TeamColors';
 import { LogoField } from '@/components/TeamLogo';
 import { pickLogo, removeTeamLogo, uploadTeamLogo } from '@/lib/logo';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
+import { PLAN_DESCRIPTIONS, PLAN_LABELS } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Sport, SPORT_LABELS } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -95,6 +96,12 @@ export default function TeamSettingsScreen() {
           onPress={() => Share.share({ message: `Entra nella squadra ${team.name} su MambApp con il codice: ${team.invite_code}` })}
         />
         <Button title="Genera nuovo codice" variant="ghost" onPress={newCode} />
+      </Card>
+
+      <SectionTitle>Piano</SectionTitle>
+      <Card>
+        <Text style={styles.cardTitle}>{PLAN_LABELS[team.plan ?? 'free']}</Text>
+        <Muted>{PLAN_DESCRIPTIONS[team.plan ?? 'free']}</Muted>
       </Card>
 
       <SectionTitle>Pagina pubblica</SectionTitle>

@@ -20,6 +20,8 @@ export interface Team {
   invite_code: string;
   /** compare nella vetrina pubblica */
   is_public: boolean;
+  /** piano della squadra: Gratuito, Pro o Fondatori (gratis per sempre) */
+  plan: 'free' | 'pro' | 'founder';
   colors: string[];
   logo_url: string | null;
   created_at: string;

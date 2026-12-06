@@ -66,7 +66,7 @@ export default function SuperAdminScreen() {
       )}
 
       {tab === 'users' && <AdminUsersList users={filterUsers(users, filter)} requests={requests} onChanged={reload} />}
-      {tab === 'teams' && <AdminTeamsList teams={filterTeams(teams, filter)} />}
+      {tab === 'teams' && <AdminTeamsList teams={filterTeams(teams, filter)} onChanged={reload} />}
       {tab === 'codes' && <AdminTeamCodes />}
       {tab === 'support' && <AdminSupportList messages={support} onChanged={reload} />}
     </Screen>

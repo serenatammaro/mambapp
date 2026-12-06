@@ -424,6 +424,23 @@ ok((await db.query(`select count(*)::int c from notifications where user_id=$1 a
 for (let i = 0; i < 4; i++) await as(p1, `select send_support_message('altro messaggio di prova')`);
 ok(!!(await denied(p1, `select send_support_message('troppi messaggi insieme')`)), 'limite anti-spam: massimo 5 messaggi all’ora');
 
+// --- piani squadra (predisposizione funzioni a pagamento) ---
+ok((await db.query(`select plan from teams where id=$1`, [team])).rows[0].plan === 'free', 'una squadra nuova parte dal piano Gratuito');
+ok((await as(p1, `select team_has_feature($1, 'stats') ok`, [team])).rows[0].ok === true, 'oggi tutte le funzioni sono gratuite');
+await db.query(`insert into premium_features (feature, min_plan, description) values ('stats', 'pro', 'Statistiche')`);
+ok((await as(p1, `select team_has_feature($1, 'stats') ok`, [team])).rows[0].ok === false, 'una funzione Pro è bloccata per il piano Gratuito');
+ok((await as(p1, `select team_has_feature($1, 'calendario') ok`, [team])).rows[0].ok === true, 'le funzioni non in elenco restano gratuite');
+ok(!!(await denied(admin, `select admin_set_team_plan($1, 'founder')`, [team])), "l'admin di squadra non cambia il piano");
+ok(!!(await denied(admin, `update teams set plan='founder' where id=$1`, [team])), 'il piano non si modifica direttamente');
+await as(outsider, `select admin_set_team_plan($1, 'pro')`, [team]);
+ok((await as(p1, `select team_has_feature($1, 'stats') ok`, [team])).rows[0].ok === true, 'il piano Pro sblocca le funzioni Pro');
+await as(outsider, `select admin_set_team_plan($1, 'founder')`, [team]);
+await db.query(`insert into premium_features (feature, min_plan) values ('report_avanzati', 'pro')`);
+ok((await as(p1, `select team_has_feature($1, 'report_avanzati') ok`, [team])).rows[0].ok === true, 'Fondatori: tutte le funzioni, anche quelle aggiunte dopo');
+ok(!!(await denied(outsider, `select admin_set_team_plan($1, 'gold')`, [team])), 'piano inesistente rifiutato');
+await db.query(`delete from premium_features`);
+await as(outsider, `select admin_set_team_plan($1, 'free')`, [team]);
+
 // --- eliminazione utente (super admin) ---
 ok(!!(await denied(admin, `select admin_delete_user($1)`, [p2])), "l'admin di squadra non elimina utenti");
 ok(!!(await denied(outsider, `select admin_delete_user($1)`, [outsider])), 'il super admin non elimina se stesso');
