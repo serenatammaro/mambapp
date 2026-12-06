@@ -1,0 +1,18 @@
+Ciao! Vi chiedo di provare MambApp, l'app della squadra (versione di prova) 💜
+
+📱 ANDROID
+1. Aprite questo link dal telefono e toccate "Scarica l’app" una sola volta (circa 110 MB):
+   https://mambapp.expo.app/android
+2. Apritelo: se il telefono lo chiede, consentite "Installa app sconosciute" per il browser.
+3. Aprite MambApp. Al primo avvio scarica gli ultimi aggiornamenti: se non vedete novità, chiudetela e riapritela.
+
+🍏 IPHONE (e computer)
+1. Aprite da Safari: https://mambapp.expo.app
+2. Tocca Condividi → "Aggiungi alla schermata Home": avrete l'icona come un'app.
+
+👉 POI
+- Registratevi con username, email e password (controllate bene l'email!).
+- In "Entra in una squadra" inserite il codice che vi mando a parte.
+- Vi approvo io e siete dentro. In "Come funziona" trovate una guida veloce.
+
+Ogni problema o idea, scrivetemi pure! Grazie 🙏

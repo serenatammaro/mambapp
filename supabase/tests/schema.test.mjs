@@ -1,0 +1,476 @@
+// Test di schema e permessi MambApp su PGlite (Postgres in memoria) con stub dell'ambiente Supabase.
+// Uso: npm run test:db
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { readdirSync, readFileSync } from 'node:fs';
+
+const MIGRATIONS_DIR = new URL('../migrations/', import.meta.url);
+const migrations = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+
+async function newDb() {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin;
+    create schema auth; create schema extensions; create schema net;
+    create extension pgcrypto schema extensions;
+    create table auth.users (id uuid primary key default gen_random_uuid(), email varchar(255), raw_user_meta_data jsonb,
+      email_confirmed_at timestamptz, email_change text default '', email_change_token_new text default '',
+      created_at timestamptz default now(), updated_at timestamptz default now(), last_sign_in_at timestamptz);
+    create table auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade,
+      provider text, provider_id text, identity_data jsonb, updated_at timestamptz default now());
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create table net.calls (id serial, url text, body jsonb);
+    create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $$ insert into net.calls(url, body) values (url, body) returning id $$;
+    grant usage on schema public, auth, extensions, net to anon, authenticated;
+    grant execute on all functions in schema auth to anon, authenticated;
+    grant select, insert on net.calls to authenticated; grant usage on sequence net.calls_id_seq to authenticated;
+    -- stub di Supabase Storage
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid default auth.uid());
+    alter table storage.objects enable row level security;
+    create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+    grant usage on schema storage to anon, authenticated;
+    grant select, insert, update, delete on storage.objects to authenticated;
+    grant select on storage.buckets to anon, authenticated;
+    grant execute on all functions in schema storage to anon, authenticated;
+  `);
+  return db;
+}
+const applyMigration = (db, file) =>
+  db.exec(readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8').replace(/^create extension.*$/gm, ''));
+
+let fails = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '✔' : '✘'} ${msg}`); if (!cond) fails++; };
+
+function helpers(db) {
+  async function as(user, q, params) {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ''}', false); set role ${user ? 'authenticated' : 'anon'};`);
+    try { return await db.query(q, params); } finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`); }
+  }
+  const denied = async (user, q, params) => { try { await as(user, q, params); return false; } catch (e) { return e.message; } };
+  const count = async (user, q, params) => (await as(user, q, params)).rows[0].c;
+  const mk = async (name) => {
+    const id = (await db.query(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [`${name}@x.it`, { username: name }])).rows[0].id;
+    await db.query(`insert into auth.identities (user_id, provider, provider_id, identity_data) values ($1::uuid, 'email', $2, $3)`, [id, String(id), { sub: id, email: `${name}@x.it` }]);
+    return id;
+  };
+  return { as, denied, count, mk };
+}
+
+// =====================================================================
+// A. Migrazione di un database esistente (v1 -> ultima versione)
+// =====================================================================
+console.log('\n— Migrazione da dati esistenti —');
+{
+  const db = await newDb();
+  const { as, mk } = helpers(db);
+  await applyMigration(db, migrations[0]);
+  const a = await mk('vecchio_admin'), p = await mk('vecchio_gioc');
+  const team = (await as(a, `select create_team('Vecchia', 'calcio5') id`)).rows[0].id;
+  const code = (await db.query('select invite_code from teams')).rows[0].invite_code;
+  await as(p, `select join_team($1)`, [code]);
+  await as(a, `update team_members set status='active' where user_id=$1`, [p]);
+  await as(a, `insert into fines (team_id,user_id,reason,amount,created_by) values ($1,$2,'Ritardo',5,$3)`, [team, p, a]);
+  for (const m of migrations.slice(1)) await applyMigration(db, m);
+  const rows = (await db.query(`select user_id, is_admin, is_mister, is_esattore from team_members`)).rows;
+  const ra = rows.find((r) => r.user_id === a), rp = rows.find((r) => r.user_id === p);
+  ok(ra.is_admin && ra.is_mister && ra.is_esattore, 'il vecchio admin ottiene admin+mister+esattore');
+  ok(!rp.is_admin && !rp.is_mister && !rp.is_esattore, 'il vecchio giocatore resta senza ruoli');
+  ok((await db.query(`select count(*)::int c from fines`)).rows[0].c === 1, 'i dati esistenti sono conservati');
+}
+
+// =====================================================================
+// B. Installazione da zero: tutte le migrazioni + tutti i permessi
+// =====================================================================
+console.log('\n— Installazione completa —');
+const db = await newDb();
+for (const m of migrations) await applyMigration(db, m);
+ok(true, `migrazioni applicate: ${migrations.join(', ')}`);
+const { as, denied, count, mk } = helpers(db);
+
+// --- utenti e registrazione ---
+const admin = await mk('presidente'), mister = await mk('mister_rossi'), esattore = await mk('cassiera'),
+  p1 = await mk('bomber_10'), p2 = await mk('portiera1'), outsider = await mk('intruso');
+ok((await db.query('select count(*)::int c from profiles')).rows[0].c === 6, 'profili creati dal trigger');
+ok(await db.query(`insert into auth.users (email, raw_user_meta_data) values ('z@x.it', '{"username":"a b"}')`).then(() => false, () => true), 'username non valido rifiutato');
+ok((await as(null, `select username_available('presidente') a`)).rows[0].a === false, 'username_available (anon) funziona');
+ok(!!(await denied(null, `select * from fines`)), 'anon non legge le tabelle');
+
+// --- squadra e ingresso ---
+// --- codici di creazione squadra ---
+ok(!!(await denied(admin, `select create_team('Senza codice', 'calcio5')`)), 'senza codice non si crea una squadra');
+ok(!!(await denied(admin, `select create_team('Codice falso', 'calcio5', '{}', 'SQ-FALSO')`)), 'codice inesistente rifiutato');
+ok(!!(await denied(admin, `select admin_create_team_code('x')`)), 'solo il super admin genera codici');
+await db.query(`insert into team_creation_codes (code, note) values ('SQ-TEST0001', 'Mambas'), ('SQ-TEST0002', 'Rossoblu')`);
+ok((await count(admin, `select count(*)::int c from team_creation_codes`)) === 0, 'gli utenti non vedono i codici');
+const team = (await as(admin, `select create_team('Mambas', 'calcio5', '{}', ' sq-test0001 ') id`)).rows[0].id;
+const usedCode = (await db.query(`select used_by, used_team from team_creation_codes where code='SQ-TEST0001'`)).rows[0];
+ok(usedCode.used_by === admin && usedCode.used_team === team, 'codice valido: squadra creata e codice segnato come usato');
+ok(!!(await denied(p1, `select create_team('Riuso', 'calcio5', '{}', 'SQ-TEST0001')`)), 'un codice si usa una volta sola');
+const code = (await db.query('select invite_code from teams where id=$1', [team])).rows[0].invite_code;
+ok(/^[0-9A-F]{8}$/.test(code), `codice invito generato (${code})`);
+const creator = (await db.query(`select * from team_members where user_id=$1`, [admin])).rows[0];
+ok(creator.is_admin && creator.is_mister && creator.is_esattore, 'chi crea la squadra ha tutti i ruoli');
+
+for (const u of [mister, esattore, p1, p2]) await as(u, `select join_team($1)`, [code.toLowerCase()]);
+ok((await count(p1, `select count(*)::int c from events`)) === 0, 'in attesa: non vede eventi');
+ok((await count(p1, `select count(*)::int c from teams`)) === 1, 'in attesa: vede il nome della squadra');
+ok((await count(admin, `select count(*)::int c from notifications where type='membership'`)) === 4, 'admin notificato delle richieste');
+await as(p1, `update team_members set status='active' where user_id=$1`, [p1]);
+ok((await db.query(`select status from team_members where user_id=$1`, [p1])).rows[0].status === 'pending', 'chi è in attesa non si auto-approva');
+ok(!!(await denied(outsider, `select join_team('XXXX')`)), 'codice errato rifiutato');
+
+await as(admin, `update team_members set status='active' where team_id=$1 and status='pending'`, [team]);
+await as(admin, `update team_members set is_mister=true where user_id=$1`, [mister]);
+await as(admin, `update team_members set is_esattore=true where user_id=$1`, [esattore]);
+// l'admin cede i ruoli tecnici: resta solo admin
+await as(admin, `update team_members set is_mister=false, is_esattore=false where user_id=$1`, [admin]);
+
+// --- inviti personali ---
+const guest = await mk('ospite_1'), guest2 = await mk('ospite_2');
+const inv = (await as(admin, `select create_team_invite($1, 'Giulia') c`, [team])).rows[0].c;
+ok(/^IN-[0-9A-F]{8}$/.test(inv), `l'admin genera un invito personale (${inv})`);
+const invM = (await as(mister, `select create_team_invite($1, 'Marta') c`, [team])).rows[0].c;
+ok(!!invM, 'anche il mister genera inviti');
+ok(!!(await denied(p1, `select create_team_invite($1, 'x')`, [team])), 'un giocatore non genera inviti');
+ok(!!(await denied(outsider, `select create_team_invite($1, 'x')`, [team])), 'un esterno non genera inviti');
+ok((await count(p1, `select count(*)::int c from team_invites`)) === 0, 'i giocatori non vedono gli inviti');
+ok((await count(mister, `select count(*)::int c from team_invites`)) === 2, 'admin e mister vedono gli inviti');
+await as(guest, `select join_team($1)`, [inv.toLowerCase()]);
+const usedInv = (await db.query(`select used_by, used_at from team_invites where code=$1`, [inv])).rows[0];
+ok(usedInv.used_by === guest && !!usedInv.used_at, 'invito usato: si vede da chi e quando');
+ok((await db.query(`select status from team_members where user_id=$1`, [guest])).rows[0].status === 'pending', "chi usa l'invito resta da approvare");
+ok(!!(await denied(guest2, `select join_team($1)`, [inv])), 'un invito si usa una volta sola');
+await as(admin, `delete from team_invites where code=$1`, [inv]);
+ok((await db.query(`select count(*)::int c from team_invites where code=$1`, [inv])).rows[0].c === 1, 'un invito usato resta nello storico');
+await as(admin, `delete from team_invites where code=$1`, [invM]);
+ok((await db.query(`select count(*)::int c from team_invites where code=$1`, [invM])).rows[0].c === 0, 'un invito non usato si può revocare');
+ok(!!(await denied(guest2, `select join_team($1)`, [invM])), 'un invito revocato non funziona');
+await db.query(`delete from team_members where user_id=$1`, [guest]);
+
+// --- ruoli ---
+ok(!!(await denied(p1, `update team_members set is_admin=true where user_id=$1`, [p1])) ||
+   !(await db.query(`select is_admin from team_members where user_id=$1`, [p1])).rows[0].is_admin, 'giocatore non si dà ruoli');
+ok(!!(await denied(mister, `update team_members set is_esattore=true where user_id=$1`, [mister])), 'il mister non assegna ruoli');
+ok(!!(await denied(p1, `update profiles set is_super_admin=true where id=$1`, [p1])), 'nessuno si dà super admin');
+ok(!!(await denied(admin, `delete from team_members where user_id=$1`, [admin])), 'ultimo admin non può uscire');
+ok(!!(await denied(admin, `update team_members set is_admin=false where user_id=$1`, [admin])), 'ultimo admin non può togliersi il ruolo');
+
+// --- rosa: admin e mister ---
+await as(mister, `update team_members set jersey_number=10, position='attaccante' where user_id=$1`, [p1]);
+ok((await db.query(`select jersey_number from team_members where user_id=$1`, [p1])).rows[0].jersey_number === 10, 'il mister gestisce la rosa');
+ok((await db.query(`select bool_and(is_player) ok from team_members where team_id=$1`, [team])).rows[0].ok === true, 'i membri sono giocatori di default');
+await as(mister, `update team_members set is_player=false where user_id=$1`, [mister]);
+ok((await db.query(`select is_player from team_members where user_id=$1`, [mister])).rows[0].is_player === false, 'il mister può togliersi dalla rosa dei giocatori');
+await as(p1, `update team_members set is_player=false where user_id=$1`, [p2]);
+ok((await db.query(`select is_player from team_members where user_id=$1`, [p2])).rows[0].is_player === true, 'un giocatore non cambia il ruolo giocatore di altri');
+await as(esattore, `update team_members set jersey_number=99 where user_id=$1`, [p1]);
+ok((await db.query(`select jersey_number from team_members where user_id=$1`, [p1])).rows[0].jersey_number === 10, "l'esattore non gestisce la rosa");
+ok(!!(await denied(mister, `delete from team_members where user_id=$1`, [admin])), "il mister non può rimuovere l'admin");
+ok((await count(p1, `select count(*)::int c from team_members where team_id=$1`, [team])) === 5, 'membro attivo vede la rosa');
+ok((await count(outsider, `select count(*)::int c from team_members`)) === 0, 'esterno non vede la rosa');
+ok((await count(outsider, `select count(*)::int c from profiles`)) === 1, 'esterno vede solo il proprio profilo');
+
+// --- multe: solo esattore ---
+const fine = (u, target) => as(u, `insert into fines (team_id,user_id,reason,amount,created_by) values ($1,$2,'Ritardo',5,$3)`, [team, target, u]);
+ok(await fine(admin, p1).then(() => false, () => true), "l'admin NON può dare multe");
+ok(await fine(mister, p1).then(() => false, () => true), 'il mister NON può dare multe');
+ok(await fine(p2, p1).then(() => false, () => true), 'il giocatore NON può dare multe');
+await fine(esattore, p1);
+ok(await fine(esattore, outsider).then(() => false, () => true), 'multa a non-membro rifiutata');
+ok((await count(p1, `select count(*)::int c from notifications where type='fine'`)) === 1, 'notifica multa al giocatore');
+ok((await count(p2, `select count(*)::int c from fines`)) === 1, 'tutti vedono la cassa multe');
+ok((await count(outsider, `select count(*)::int c from fines`)) === 0, 'esterno non vede multe');
+await as(admin, `update fines set paid=true`);
+await as(p1, `update fines set paid=true`);
+ok((await db.query(`select paid from fines`)).rows[0].paid === false, 'solo esattore segna pagato (admin e giocatore no)');
+await as(esattore, `update fines set paid=true, paid_at=now()`);
+ok((await db.query(`select paid from fines`)).rows[0].paid === true, "l'esattore segna pagato");
+ok(!!(await denied(admin, `insert into fine_rules (team_id,reason,amount) values ($1,'Ritardo',2)`, [team])), "tariffario: l'admin non lo modifica");
+await as(esattore, `insert into fine_rules (team_id,reason,amount) values ($1,'Ritardo',2)`, [team]);
+ok((await count(p1, `select count(*)::int c from fine_rules`)) === 1, "tariffario gestito dall'esattore e visibile a tutti");
+ok((await count(p2, `select count(*)::int c from notifications where type='fine'`)) === 0, 'notifiche private per utente');
+
+// --- calendario: admin e mister; convocazioni: solo mister ---
+const newEvent = (u) =>
+  as(u, `insert into events (team_id,type,title,starts_at,created_by) values ($1,'match','Partita',now()+interval '1 day',$2) returning id`, [team, u]);
+const evAdmin = (await newEvent(admin)).rows[0].id;
+ok(!!evAdmin, "l'admin crea eventi");
+const ev = (await newEvent(mister)).rows[0].id;
+ok(!!ev, 'il mister crea eventi');
+ok(await newEvent(esattore).then(() => false, () => true), "l'esattore non crea eventi");
+ok(await newEvent(p1).then(() => false, () => true), 'il giocatore non crea eventi');
+ok(!!(await denied(admin, `insert into event_attendance (event_id,user_id) values ($1,$2)`, [ev, p1])), "l'admin NON convoca");
+await as(mister, `insert into event_attendance (event_id,user_id) values ($1,$2),($1,$3)`, [ev, p1, p2]);
+ok((await count(p1, `select count(*)::int c from notifications where type='event'`)) === 1, 'notifica convocazione');
+await as(p1, `update event_attendance set response='yes', responded_at=now() where event_id=$1 and user_id=$2`, [ev, p1]);
+await as(p1, `update event_attendance set response='no' where event_id=$1 and user_id=$2`, [ev, p2]);
+const r = (await db.query(`select user_id, response from event_attendance`)).rows;
+ok(r.find((x) => x.user_id === p1).response === 'yes', 'giocatore conferma la propria presenza');
+ok(r.find((x) => x.user_id === p2).response === 'pending', 'giocatore non risponde per altri');
+await as(admin, `delete from event_attendance where event_id=$1`, [ev]);
+ok((await db.query(`select count(*)::int c from event_attendance`)).rows[0].c === 2, "l'admin non rimuove convocazioni");
+await as(admin, `delete from events where id=$1`, [evAdmin]);
+ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin])).rows[0].c === 0, "l'admin elimina eventi");
+
+// --- scadenze multe e promemoria automatici ---
+const newFine = (u, extra = '', vals = '') =>
+  as(esattore, `insert into fines (team_id,user_id,reason,amount,created_by${extra}) values ($1,$2,'Ritardo',5,$3${vals}) returning id, fine_date, due_date`, [team, u, esattore]);
+const fDefault = (await newFine(p1)).rows[0];
+const months = (new Date(fDefault.due_date).getFullYear() - new Date(fDefault.fine_date).getFullYear()) * 12 + new Date(fDefault.due_date).getMonth() - new Date(fDefault.fine_date).getMonth();
+ok(months === 3, 'scadenza di default: 3 mesi dalla multa');
+const fSoon = (await newFine(p1, ',due_date', ",current_date + 1")).rows[0];
+const fPaidSoon = (await newFine(p1, ',due_date,paid', ",current_date + 1,true")).rows[0];
+ok(!!(await denied(esattore, `insert into fines (team_id,user_id,reason,amount,created_by,due_date) values ($1,$2,'x',1,$3,current_date - 1)`, [team, p1, esattore])), 'la scadenza non può precedere la multa');
+const evSoon = (await as(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{training}','Allenamento vicino',now()+interval '30 hours',$2) returning id`, [team, mister])).rows[0].id;
+const evSocial = (await as(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{social}','Cena',now()+interval '30 hours',$2) returning id`, [team, mister])).rows[0].id;
+const evFar = (await as(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{training}','Lontano',now()+interval '5 days',$2) returning id`, [team, mister])).rows[0].id;
+const evConvoked = (await as(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{match}','Convocata',now()+interval '20 hours',$2) returning id`, [team, mister])).rows[0].id;
+await as(mister, `insert into event_attendance (event_id,user_id) values ($1,$2)`, [evConvoked, p1]);
+const sent = (await db.query(`select send_reminders() n`)).rows[0].n;
+const convNotes = (await db.query(`select user_id, data->>'event_id' e from notifications where title='Convocazioni da fare'`)).rows;
+ok(convNotes.some((r) => r.e === evSoon && r.user_id === mister) && convNotes.some((r) => r.e === evSoon && r.user_id === admin), 'promemoria convocazioni ad admin e mister (48 ore prima)');
+ok(!convNotes.some((r) => r.e === evSocial || r.e === evFar || r.e === evConvoked), 'niente promemoria per eventi sociali, lontani o già convocati');
+const fineNotes = (await db.query(`select user_id, data->>'fine_id' f from notifications where title='Multa in scadenza'`)).rows;
+ok(fineNotes.length === 1 && fineNotes[0].f === fSoon.id && fineNotes[0].user_id === p1, 'promemoria multa in scadenza solo per quella non pagata');
+ok(!fineNotes.some((r) => r.f === fPaidSoon.id || r.f === fDefault.id), 'niente promemoria per multe pagate o lontane');
+ok(Number(sent) === convNotes.length + fineNotes.length, `promemoria inviati: ${sent}`);
+ok(Number((await db.query(`select send_reminders() n`)).rows[0].n) === 0, 'ogni promemoria parte una sola volta');
+ok(!!(await denied(admin, `select send_reminders()`)), 'i promemoria li invia solo il sistema');
+await db.query(`delete from events where id = any($1)`, [[evSoon, evSocial, evFar, evConvoked]]);
+await db.query(`delete from fines where id = any($1)`, [[fDefault.id, fSoon.id, fPaidSoon.id]]);
+
+// --- tipi evento, ritiri, eventi pubblici e vetrina ---
+const evOld = (await db.query(`select types, is_public from events where id=$1`, [ev])).rows[0];
+ok(evOld.types[0] === 'match' && evOld.is_public === true, 'evento creato col vecchio formato: convertito, partita pubblica');
+const mkEv = (types, pub, extra = '') =>
+  as(mister, `insert into events (team_id,type,types,title,starts_at,${extra ? 'ends_at,' : ''}is_public,created_by)
+              values ($1,'training',$2,$3,now()+interval '2 day',${extra ? `now()+interval '4 day',` : ''}$4,$5) returning id, is_public`,
+     [team, types, 'Evento ' + types.join('+'), pub, mister]);
+const party = (await mkEv(['social'], false)).rows[0];
+ok(party.is_public === false, 'evento sociale privato di default');
+const friendlyPub = (await mkEv(['friendly', 'social'], true)).rows[0];
+ok(friendlyPub.is_public === true, 'evento con più tipi, reso pubblico');
+const forced = (await mkEv(['match'], false)).rows[0];
+ok(forced.is_public === true, 'una partita è sempre pubblica');
+const retreat = (await mkEv(['retreat'], false, 'ends')).rows[0];
+ok(!!retreat, 'ritiro su più giorni (data di fine)');
+ok(!!(await denied(mister, `insert into events (team_id,types,title,starts_at,ends_at,created_by) values ($1,'{retreat}','x',now(),now()-interval '1 day',$2)`, [team, mister])), 'la fine non può precedere l’inizio');
+ok(!!(await denied(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{festa}','x',now(),$2)`, [team, mister])), 'tipo evento non valido rifiutato');
+
+ok((await as(null, `select * from public_list_teams('')`)).rows.length === 0, 'vetrina: una squadra non pubblica non compare');
+ok((await as(null, `select * from public_team_roster($1)`, [team])).rows.length === 0, 'vetrina: rosa nascosta se la squadra non è pubblica');
+await as(mister, `update teams set is_public=true where id=$1`, [team]);
+ok((await db.query(`select is_public from teams where id=$1`, [team])).rows[0].is_public === false, 'solo l’admin rende pubblica la squadra');
+await as(admin, `update teams set is_public=true where id=$1`, [team]);
+const pubTeams = (await as(null, `select * from public_list_teams('mamb')`)).rows;
+ok(pubTeams.length === 1 && pubTeams[0].name === 'Mambas' && !('invite_code' in pubTeams[0]), 'vetrina: squadra pubblica visibile senza account (senza codice invito)');
+await as(p2, `select set_my_public_visibility($1, true)`, [team]);
+await as(admin, `update team_members set is_player=false where user_id=$1`, [admin]);
+const roster = (await as(null, `select * from public_team_roster($1)`, [team])).rows;
+ok(!roster.some((r) => r.username === 'portiera1'), 'vetrina: chi sceglie di nascondersi non compare');
+ok(roster.some((r) => r.username === 'mister_rossi' && r.is_mister), 'vetrina: il mister compare');
+ok(!roster.some((r) => r.username === 'presidente'), 'vetrina: un admin che non gioca non compare');
+ok(Object.keys(roster[0]).every((k) => ['username', 'jersey_number', 'position', 'is_player', 'is_mister'].includes(k)), 'vetrina: nessun dato sensibile nella rosa');
+ok(!!(await denied(p2, `select set_my_public_visibility($1, true)`, ['00000000-0000-0000-0000-000000000000'])), 'si decide la visibilità solo nelle proprie squadre');
+const pubEvents = (await as(null, `select * from public_team_events($1)`, [team])).rows;
+ok(pubEvents.some((e) => e.id === forced.id) && pubEvents.some((e) => e.id === friendlyPub.id), 'vetrina: eventi pubblici visibili');
+ok(!pubEvents.some((e) => e.id === party.id) && !pubEvents.some((e) => e.id === retreat.id), 'vetrina: eventi privati nascosti');
+ok(!('notes' in pubEvents[0]), 'vetrina: le note degli eventi restano private');
+ok(!!(await denied(null, `select * from events`)), 'anon non legge direttamente gli eventi');
+await as(admin, `update teams set is_public=false where id=$1`, [team]);
+await as(p2, `select set_my_public_visibility($1, false)`, [team]);
+
+// --- bacheca: tutti scrivono ---
+await db.exec(`insert into push_tokens (token,user_id) values ('ExponentPushToken[p2]','${p2}')`);
+const post = (await as(p1, `insert into announcements (team_id,title,body,created_by) values ($1,'Ritardo','Arrivo 10 minuti dopo',$2) returning id`, [team, p1])).rows[0].id;
+ok(!!post, 'un giocatore pubblica in bacheca');
+ok((await count(p2, `select count(*)::int c from notifications where type='announcement'`)) === 1, 'la squadra riceve la notifica');
+ok((await count(p1, `select count(*)::int c from notifications where type='announcement'`)) === 0, "l'autore non notifica se stesso");
+const calls = (await db.query(`select body from net.calls`)).rows;
+ok(calls.some((c) => c.body[0]?.to === 'ExponentPushToken[p2]' && c.body[0]?.title === 'bomber_10: Ritardo'), 'push inviata a Expo con autore');
+ok(!!(await denied(outsider, `insert into announcements (team_id,title,body,created_by) values ($1,'xx','yy',$2)`, [team, outsider])), 'esterno non pubblica');
+await as(p1, `update announcements set body='Arrivo 20 minuti dopo' where id=$1`, [post]);
+const edited = (await db.query(`select body, edited_at from announcements where id=$1`, [post])).rows[0];
+ok(edited.body === 'Arrivo 20 minuti dopo' && !!edited.edited_at, "l'autore modifica il messaggio (segnato come modificato)");
+await as(p2, `update announcements set body='scritto da altri' where id=$1`, [post]);
+await as(admin, `update announcements set body='scritto da admin' where id=$1`, [post]);
+ok((await db.query(`select body from announcements where id=$1`, [post])).rows[0].body === 'Arrivo 20 minuti dopo', "né altri né l'admin modificano messaggi altrui");
+ok(!!(await denied(p1, `update announcements set created_by=$1 where id=$2`, [p2, post])), "non si può cambiare l'autore");
+await as(p2, `delete from announcements where id=$1`, [post]);
+ok((await db.query(`select count(*)::int c from announcements`)).rows[0].c === 1, 'non si cancellano i messaggi altrui');
+await as(admin, `delete from announcements where id=$1`, [post]);
+ok((await db.query(`select count(*)::int c from announcements`)).rows[0].c === 0, "l'admin cancella qualsiasi messaggio");
+ok((await count(p1, `select count(*)::int c from push_tokens`)) === 0 && (await count(p2, `select count(*)::int c from push_tokens`)) === 1, 'token push privati');
+
+// --- colori squadra ---
+await as(admin, `update teams set colors=$1 where id=$2`, [['#6A1B9A', '#000000', '#FDD835'], team]);
+ok((await db.query(`select colors from teams`)).rows[0].colors.length === 3, "l'admin imposta i colori");
+ok(!!(await denied(admin, `update teams set colors=$1 where id=$2`, [['viola'], team])), 'colore non valido rifiutato');
+ok(!!(await denied(admin, `update teams set colors=$1 where id=$2`, [['#000000', '#111111', '#222222', '#333333'], team])), 'massimo 3 colori');
+await as(mister, `update teams set colors=$1 where id=$2`, [['#FF0000'], team]);
+ok((await db.query(`select colors from teams`)).rows[0].colors[0] === '#6A1B9A', 'il mister non cambia i colori');
+const t2 = (await as(p2, `select create_team('Rossoblu', 'calcio11', $1, 'SQ-TEST0002') id`, [['#B71C1C', '#0D47A1']])).rows[0].id;
+ok((await db.query(`select colors from teams where id=$1`, [t2])).rows[0].colors[1] === '#0D47A1', 'create_team salva i colori');
+await db.query(`delete from teams where id=$1`, [t2]);
+
+// --- logo squadra (storage) ---
+const bucket = (await db.query(`select * from storage.buckets where id='team-logos'`)).rows[0];
+ok(bucket?.public === true && Number(bucket.file_size_limit) === 1048576, 'bucket loghi pubblico, max 1 MB');
+const upload = (u, path) => as(u, `insert into storage.objects (bucket_id, name) values ('team-logos', $1)`, [path]);
+await upload(admin, `${team}/logo.jpg`);
+ok((await db.query(`select count(*)::int c from storage.objects`)).rows[0].c === 1, "l'admin carica il logo");
+ok(await upload(mister, `${team}/altro.jpg`).then(() => false, () => true), 'il mister non carica il logo');
+ok(await upload(p1, `${team}/x.jpg`).then(() => false, () => true), 'il giocatore non carica il logo');
+ok(await upload(admin, `logo.jpg`).then(() => false, () => true), 'percorso senza squadra rifiutato');
+ok(await upload(admin, `00000000-0000-0000-0000-000000000000/logo.jpg`).then(() => false, () => true), 'cartella di altra squadra rifiutata');
+await as(p1, `delete from storage.objects where bucket_id='team-logos'`);
+ok((await db.query(`select count(*)::int c from storage.objects`)).rows[0].c === 1, 'il giocatore non cancella il logo');
+await as(admin, `update teams set logo_url=$1 where id=$2`, [`https://x.supabase.co/storage/v1/object/public/team-logos/${team}/logo.jpg`, team]);
+ok(!!(await db.query(`select logo_url from teams`)).rows[0].logo_url, "l'admin salva l'indirizzo del logo");
+ok(!!(await denied(admin, `update teams set logo_url='javascript:alert(1)' where id=$1`, [team])), 'indirizzo logo non sicuro rifiutato');
+
+// --- foto profilo (storage) ---
+const avatarUpload = (u, path) => as(u, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [path]);
+await avatarUpload(p1, `${p1}/avatar.jpg`);
+ok((await db.query(`select count(*)::int c from storage.objects where bucket_id='avatars'`)).rows[0].c === 1, 'ognuno carica la propria foto');
+ok(await avatarUpload(p2, `${p1}/avatar.jpg`).then(() => false, () => true), 'non si carica la foto di un altro');
+ok(await avatarUpload(admin, `${p1}/x.jpg`).then(() => false, () => true), "nemmeno l'admin carica la foto di altri");
+await as(p2, `delete from storage.objects where bucket_id='avatars'`);
+ok((await db.query(`select count(*)::int c from storage.objects where bucket_id='avatars'`)).rows[0].c === 1, 'non si cancella la foto di un altro');
+await as(p1, `update profiles set avatar_url=$1 where id=$2`, [`https://x.supabase.co/storage/v1/object/public/avatars/${p1}/avatar.jpg`, p1]);
+ok(!!(await db.query(`select avatar_url from profiles where id=$1`, [p1])).rows[0].avatar_url, 'ognuno salva la propria foto nel profilo');
+await as(p2, `update profiles set avatar_url='https://x.it/a.jpg' where id=$1`, [p1]);
+ok((await db.query(`select avatar_url from profiles where id=$1`, [p1])).rows[0].avatar_url.includes('/avatars/'), 'non si cambia la foto di un altro');
+ok((await as(p2, `select avatar_url from profiles where id=$1`, [p1])).rows[0]?.avatar_url, 'i compagni di squadra vedono la foto');
+
+// --- squadra: solo admin ---
+await as(mister, `update teams set name='Hackerata' where id=$1`, [team]);
+ok((await db.query(`select name from teams`)).rows[0].name === 'Mambas', 'il mister non modifica la squadra');
+ok(!!(await denied(mister, `select regenerate_invite_code($1)`, [team])), 'il mister non rigenera il codice');
+
+// --- super admin ---
+ok(!!(await denied(admin, `select * from admin_find_users('')`)), "l'admin di squadra non vede le email");
+ok(!!(await denied(admin, `select admin_update_user_email($1, 'x@y.it')`, [p1])), "l'admin di squadra non cambia le email");
+ok(!!(await denied(null, `select * from admin_find_users('')`)), 'anon non vede le email');
+await db.query(`update profiles set is_super_admin=true where id=$1`, [outsider]);
+ok((await count(outsider, `select count(*)::int c from teams`)) === 1, 'super admin vede tutte le squadre');
+const newCode = (await as(outsider, `select admin_create_team_code('Squadra di prova') c`)).rows[0].c;
+ok(/^SQ-[0-9A-F]{8}$/.test(newCode), `il super admin genera un codice (${newCode})`);
+ok((await count(outsider, `select count(*)::int c from team_creation_codes`)) === 3, 'il super admin vede i codici');
+const tSuper = (await as(outsider, `select create_team('Squadra super', 'calcio8') id`)).rows[0].id;
+ok(!!tSuper, 'il super admin crea squadre senza codice');
+await as(outsider, `delete from team_creation_codes where code='SQ-TEST0001'`);
+ok((await db.query(`select count(*)::int c from team_creation_codes where code='SQ-TEST0001'`)).rows[0].c === 1, 'un codice usato non si cancella (storico)');
+await as(outsider, `delete from team_creation_codes where code=$1`, [newCode]);
+ok((await db.query(`select count(*)::int c from team_creation_codes where code=$1`, [newCode])).rows[0].c === 0, 'il super admin revoca un codice non usato');
+await db.query(`delete from teams where id=$1`, [tSuper]);
+const found = (await as(outsider, `select * from admin_find_users('bomb')`)).rows;
+ok(found.length === 1 && found[0].email === 'bomber_10@x.it', 'super admin cerca utenti per username');
+ok(found[0].teams.length === 1 && found[0].teams[0].name === 'Mambas' && found[0].teams[0].status === 'active', "l'elenco utenti mostra le squadre");
+const allUsers = (await as(outsider, `select * from admin_find_users('')`)).rows;
+ok(allUsers.length === 8, `elenco completo degli utenti (${allUsers.length})`);
+ok(!!(await denied(admin, `select * from admin_find_users('')`)), "l'elenco completo è riservato al super admin");
+await as(outsider, `select admin_update_user_email($1, '  Bomber.Giusto@Esempio.IT ')`, [p1]);
+const u = (await db.query(`select email, email_confirmed_at from auth.users where id=$1`, [p1])).rows[0];
+const ident = (await db.query(`select identity_data->>'email' e from auth.identities where user_id=$1`, [p1])).rows[0];
+ok(u.email === 'bomber.giusto@esempio.it' && ident.e === 'bomber.giusto@esempio.it', 'super admin corregge email (account e identità)');
+ok(!!u.email_confirmed_at, 'la nuova email risulta confermata');
+ok(!!(await denied(outsider, `select admin_update_user_email($1, 'portiera1@x.it')`, [p1])), 'email già usata rifiutata');
+ok(!!(await denied(outsider, `select admin_update_user_email($1, 'non-una-email')`, [p1])), 'email non valida rifiutata');
+
+// --- richieste di codice per creare una squadra ---
+const asker = await mk('aspirante_admin'), asker2 = await mk('aspirante_due');
+const reqId = (await as(asker, `select request_creation_code('Atletico Rosa', 'Siamo 12 amiche') id`)).rows[0].id;
+const superNote = (await db.query(`select user_id, body from notifications where data->>'request_id' = $1`, [reqId])).rows;
+ok(superNote.length === 1 && superNote[0].user_id === outsider && superNote[0].body.includes('Atletico Rosa'), 'la richiesta notifica il super admin');
+const reqId2 = (await as(asker, `select request_creation_code('Atletico Rosa 2') id`)).rows[0].id;
+ok(reqId2 === reqId && (await db.query(`select count(*)::int c from notifications where data->>'request_id' = $1`, [reqId])).rows[0].c === 1, 'una sola richiesta aperta per persona (aggiornata, senza notifiche doppie)');
+ok((await count(asker2, `select count(*)::int c from team_creation_requests`)) === 0, 'gli altri utenti non vedono le richieste');
+ok(!!(await denied(asker, `select admin_answer_creation_request($1)`, [reqId])), 'solo il super admin risponde alle richieste');
+const given = (await as(outsider, `select admin_answer_creation_request($1) c`, [reqId])).rows[0].c;
+ok(/^SQ-[0-9A-F]{8}$/.test(given), `il super admin genera il codice dalla richiesta (${given})`);
+const mine = (await as(asker, `select r.code, c.used_at from team_creation_requests r join team_creation_codes c on c.code = r.code`)).rows;
+ok(mine.length === 1 && mine[0].code === given, 'chi ha chiesto vede il proprio codice');
+ok((await db.query(`select count(*)::int c from notifications where user_id=$1 and data->>'creation_code'=$2`, [asker, given])).rows[0].c === 1, 'il codice arriva come notifica');
+ok((await count(asker2, `select count(*)::int c from team_creation_codes`)) === 0, 'gli altri non vedono i codici altrui');
+ok(!!(await denied(outsider, `select admin_answer_creation_request($1)`, [reqId])), 'una richiesta si gestisce una volta sola');
+const req3 = (await as(asker2, `select request_creation_code('Squadra Dubbia') id`)).rows[0].id;
+ok((await as(outsider, `select admin_answer_creation_request($1, false) c`, [req3])).rows[0].c === null, 'il super admin può rifiutare');
+ok((await db.query(`select count(*)::int c from notifications where user_id=$1 and title='Richiesta non accolta'`, [asker2])).rows[0].c === 1, 'chi viene rifiutato riceve una notifica');
+
+// --- correzione caratteri rovinati (migrazione 018) ---
+const fixSql = readFileSync(new URL('018_correzione_caratteri.sql', MIGRATIONS_DIR), 'utf8').split('-- Riparazione delle notifiche')[1];
+await db.query(`insert into notifications (user_id, type, title, body) values ($1, 'membership', 'Richiesta codice squadra', 'Tizia vuole creare ¬´Atletico Ros√†¬ª: multa 5 ‚Ç¨, √® l‚Äôultima')`, [p1]);
+await db.exec(fixSql.slice(fixSql.indexOf('update')));
+const fixed = (await db.query(`select body from notifications where user_id=$1 and title='Richiesta codice squadra' order by created_at desc limit 1`, [p1])).rows[0].body;
+ok(fixed === 'Tizia vuole creare «Atletico Rosà»: multa 5 €, è l’ultima', `notifiche rovinate riparate: "${fixed}"`);
+const fineBody = (await db.query(`select body from notifications where type='fine' order by created_at desc limit 1`)).rows[0]?.body ?? '';
+ok(fineBody.includes('€') && !/[√‚¬]/.test(fineBody), `notifica multa con € corretto: "${fineBody}"`);
+
+// --- assistenza ("Contatta il team MambApp") ---
+const sup = (await as(p1, `select send_support_message('Non capisco come entrare in squadra', 'La tua squadra') id`)).rows[0].id;
+ok((await db.query(`select count(*)::int c from notifications where user_id=$1 and type='support' and data->>'support_id'=$2`, [outsider, sup])).rows[0].c === 1, 'il messaggio notifica il super admin');
+ok((await count(p1, `select count(*)::int c from support_messages`)) === 1, 'chi scrive vede il proprio messaggio');
+ok((await count(mister, `select count(*)::int c from support_messages`)) === 0, 'gli altri non vedono i messaggi altrui');
+ok(!!(await denied(p1, `select send_support_message('ok')`)), 'messaggio troppo corto rifiutato');
+ok(!!(await denied(null, `select send_support_message('messaggio anonimo')`)), 'serve un account per scrivere');
+ok(!!(await denied(admin, `select admin_reply_support($1, 'risposta')`, [sup])), "solo il super admin risponde");
+await as(outsider, `select admin_reply_support($1, 'Usa il codice invito che ti dà l’admin', true)`, [sup]);
+const supRow = (await db.query(`select reply, resolved_at from support_messages where id=$1`, [sup])).rows[0];
+ok(supRow.reply.startsWith('Usa il codice') && !!supRow.resolved_at, 'risposta salvata e messaggio risolto');
+ok((await db.query(`select count(*)::int c from notifications where user_id=$1 and title='Risposta dal team MambApp'`, [p1])).rows[0].c === 1, 'la risposta arriva come notifica');
+for (let i = 0; i < 4; i++) await as(p1, `select send_support_message('altro messaggio di prova')`);
+ok(!!(await denied(p1, `select send_support_message('troppi messaggi insieme')`)), 'limite anti-spam: massimo 5 messaggi all’ora');
+
+// --- eliminazione utente (super admin) ---
+ok(!!(await denied(admin, `select admin_delete_user($1)`, [p2])), "l'admin di squadra non elimina utenti");
+ok(!!(await denied(outsider, `select admin_delete_user($1)`, [outsider])), 'il super admin non elimina se stesso');
+const lastAdminErr = await denied(outsider, `select admin_delete_user($1)`, [admin]);
+ok(!!lastAdminErr && lastAdminErr.includes('Mambas'), "non si elimina l'unico admin di una squadra (indica quale)");
+const p2Fines = (await db.query(`select count(*)::int c from team_members where user_id=$1`, [p2])).rows[0].c;
+await db.query(`insert into fines (team_id,user_id,reason,amount,paid,created_by) values ($1,$2,'Pagata',10,true,$3),($1,$2,'Non pagata',4,false,$3)`, [team, p2, esattore]);
+const deletedName = (await as(outsider, `select admin_delete_user($1) n`, [p2])).rows[0].n;
+ok(deletedName === 'portiera1' && p2Fines === 1, 'il super admin elimina un utente');
+const leftovers = (await db.query(`select
+  (select count(*) from auth.users where id=$1) + (select count(*) from profiles where id=$1)
+  + (select count(*) from team_members where user_id=$1) + (select count(*) from event_attendance where user_id=$1)
+  + (select count(*) from notifications where user_id=$1) + (select count(*) from push_tokens where user_id=$1)
+  + (select count(*) from auth.identities where user_id=$1) as c`, [p2])).rows[0].c;
+ok(Number(leftovers) === 0, "eliminati account, profilo e tutti i dati collegati");
+const exFines = (await db.query(`select reason, paid from fines where user_id is null and team_id=$1`, [team])).rows;
+ok(exFines.length === 1 && exFines[0].reason === 'Pagata', 'multe pagate restano in cassa come ex membro, le non pagate vengono cancellate');
+
+// --- eliminazione del proprio account e delle squadre ---
+const gone = (u) => db.query(`select count(*)::int c from auth.users where id=$1`, [u]).then((r) => r.rows[0].c === 0);
+await as(guest2, `select delete_my_account()`);
+ok(await gone(guest2), 'un utente senza squadre elimina il proprio account');
+const blocked = await denied(admin, `select delete_my_account()`);
+ok(!!blocked && blocked.includes('Mambas') && blocked.includes('altro admin'), "l'unico admin di una squadra con altri membri non può eliminarsi");
+ok(!!(await denied(outsider, `select delete_my_account(true)`)), 'il super admin non elimina il proprio account');
+await db.query(`insert into team_creation_codes (code) values ('SQ-TEST0003'), ('SQ-TEST0004')`);
+const solo = await mk('solitaria');
+const soloTeam = (await as(solo, `select create_team('Squadra Solitaria', 'calcio5', '{}', 'SQ-TEST0003') id`)).rows[0].id;
+const needConfirm = await denied(solo, `select delete_my_account()`);
+ok(!!needConfirm && needConfirm.includes('Squadra Solitaria') && !(await gone(solo)), 'unico membro: serve la conferma per eliminare anche la squadra');
+await as(solo, `select delete_my_account(true)`);
+const soloTeamLeft = (await db.query(`select count(*)::int c from teams where id=$1`, [soloTeam])).rows[0].c;
+ok((await gone(solo)) && soloTeamLeft === 0, 'confermato: eliminati account e squadra');
+const boss = await mk('boss_solo');
+const bossTeam = (await as(boss, `select create_team('Squadra Boss', 'calcio7', '{}', 'SQ-TEST0004') id`)).rows[0].id;
+const bossCode = (await db.query(`select invite_code from teams where id=$1`, [bossTeam])).rows[0].invite_code;
+await as(p1, `select join_team($1)`, [bossCode]);
+const askTeams = await denied(outsider, `select admin_delete_user($1)`, [boss]);
+ok(!!askTeams && askTeams.includes('Squadra Boss') && askTeams.includes('1 altri membri'), 'super admin: chiede conferma per le squadre (con n° membri)');
+await as(outsider, `select admin_delete_user($1, true)`, [boss]);
+const bossLeft = (await db.query(`select count(*)::int c from teams where id=$1`, [bossTeam])).rows[0].c;
+ok((await gone(boss)) && bossLeft === 0, 'super admin: confermato, eliminati utente e squadra');
+ok((await db.query(`select count(*)::int c from team_members where user_id=$1 and team_id=$2`, [p1, bossTeam])).rows[0].c === 0, 'gli altri membri escono dalla squadra eliminata (account intatti)');
+
+// --- eliminazione squadra ---
+await as(admin, `delete from teams where id=$1`, [team]);
+ok((await db.query(`select count(*)::int c from team_members`)).rows[0].c === 0, 'eliminazione squadra a cascata');
+
+console.log(fails ? `\n${fails} TEST FALLITI` : '\nTutti i test superati');
+process.exit(fails ? 1 : 0);

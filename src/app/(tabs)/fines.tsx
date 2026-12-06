@@ -1,0 +1,240 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Badge,
+  Button,
+  Card,
+  colors,
+  confirmAction,
+  Empty,
+  Loading,
+  Muted,
+  Screen,
+  Segmented,
+  showMessage,
+  styles,
+} from '@/components/ui';
+import { unwrap, useData } from '@/hooks/useData';
+import { useCurrentTeam } from '@/hooks/useTeam';
+import { formatDate, formatEuro, isFineOverdue } from '@/lib/format';
+import { errorMessage, supabase } from '@/lib/supabase';
+import { Fine } from '@/lib/types';
+import { useTheme } from '@/hooks/useTheme';
+
+type View_ = 'mine' | 'all' | 'late' | 'summary';
+
+/** Chiave della persona multata (le multe di utenti eliminati sono "Ex membro") */
+const personKey = (f: Fine) => f.user_id ?? 'ex';
+const personName = (f: Fine) => f.profile?.username ?? 'Ex membro';
+const sum = (fines: Fine[]) => fines.reduce((s, f) => s + Number(f.amount), 0);
+
+export default function FinesScreen() {
+  const theme = useTheme();
+  const { team, membership, perms } = useCurrentTeam();
+  const [view, setView] = useState<View_>('mine');
+  // filtro per giocatore (Tutte, In ritardo, Riepilogo); null = tutti
+  const [person, setPerson] = useState<string | null>(null);
+
+  const { data: fines, loading, refreshing, reload } = useData(
+    async () =>
+      unwrap(
+        await supabase
+          .from('fines')
+          .select('*, profile:profiles!fines_user_id_fkey(username)')
+          .eq('team_id', team.id)
+          .order('fine_date', { ascending: false })
+          .order('created_at', { ascending: false }),
+      ) as Fine[],
+    [team.id],
+  );
+
+  const list = fines ?? [];
+  const totalDue = list.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount), 0);
+  const overdue = list.filter(isFineOverdue);
+  const totalOverdue = overdue.reduce((s, f) => s + Number(f.amount), 0);
+  const totalPaid = list.filter((f) => f.paid).reduce((s, f) => s + Number(f.amount), 0);
+  // persone con almeno una multa, in ordine alfabetico, per il filtro
+  const people = [...new Map(list.map((f) => [personKey(f), personName(f)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const byPerson = (fines: Fine[]) => (person ? fines.filter((f) => personKey(f) === person) : fines);
+  const visible =
+    view === 'mine' ? list.filter((f) => f.user_id === membership.user_id) : view === 'late' ? byPerson(overdue) : byPerson(list);
+  const visiblePaid = sum(visible.filter((f) => f.paid));
+  const visibleDue = sum(visible.filter((f) => !f.paid));
+
+  async function togglePaid(f: Fine) {
+    const { error } = await supabase
+      .from('fines')
+      .update({ paid: !f.paid, paid_at: f.paid ? null : new Date().toISOString() })
+      .eq('id', f.id);
+    if (error) return showMessage('Errore', errorMessage(error));
+    reload();
+  }
+
+  async function remove(f: Fine) {
+    if (!(await confirmAction('Eliminare la multa?', `${f.reason} - ${formatEuro(f.amount)}`, 'Elimina'))) return;
+    const { error } = await supabase.from('fines').delete().eq('id', f.id);
+    if (error) return showMessage('Errore', errorMessage(error));
+    reload();
+  }
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={reload}>
+      <View style={[styles.row, { gap: 10, marginBottom: 12 }]}>
+        <Card style={{ flex: 1, marginBottom: 0 }}>
+          <Muted>Da incassare</Muted>
+          <Text style={[styles.cardTitle, { color: colors.danger, fontSize: 20 }]}>{formatEuro(totalDue)}</Text>
+          {totalOverdue > 0 && <Muted style={{ fontSize: 12 }}>di cui in ritardo {formatEuro(totalOverdue)}</Muted>}
+        </Card>
+        <Card style={{ flex: 1, marginBottom: 0 }}>
+          <Muted>In cassa</Muted>
+          <Text style={[styles.cardTitle, { color: theme.primary, fontSize: 20 }]}>{formatEuro(totalPaid)}</Text>
+        </Card>
+      </View>
+
+      {perms.canManageFines && (
+        <View style={[styles.row, { gap: 10 }]}>
+          <View style={{ flex: 1 }}>
+            <Button title="Nuova multa" icon="add" onPress={() => router.push('/fine/new')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Tariffario" icon="list" variant="secondary" onPress={() => router.push('/fine/rules')} />
+          </View>
+        </View>
+      )}
+      {!perms.canManageFines && (
+        <Button title="Vedi tariffario" icon="list" variant="ghost" onPress={() => router.push('/fine/rules')} />
+      )}
+
+      <View style={{ height: 8 }} />
+      <Segmented
+        options={[
+          { value: 'mine', label: 'Mie' },
+          { value: 'all', label: 'Tutte' },
+          { value: 'late', label: overdue.length ? `In ritardo (${overdue.length})` : 'In ritardo' },
+          { value: 'summary', label: 'Riepilogo' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+
+      {view !== 'mine' && people.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 6 }}>
+          {[[null, 'Tutti'] as [string | null, string], ...people].map(([key, label]) => {
+            const on = person === key;
+            return (
+              <Pressable
+                key={key ?? 'tutti'}
+                onPress={() => setPerson(key)}
+                style={{
+                  paddingVertical: 6,
+                  paddingHorizontal: 12,
+                  borderRadius: 16,
+                  borderWidth: 1.5,
+                  borderColor: theme.primary,
+                  backgroundColor: on ? theme.primary : colors.card,
+                }}
+              >
+                <Text style={{ color: on ? theme.onPrimary : theme.primary, fontWeight: '600' }}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {loading ? (
+        <Loading />
+      ) : view === 'summary' ? (
+        <Summary fines={visible} />
+      ) : visible.length === 0 ? (
+        <Empty text="Nessuna multa 🎉" icon="happy-outline" />
+      ) : (
+        visible.map((f) => (
+          <Card key={f.id}>
+            <View style={styles.between}>
+              <Text style={[styles.cardTitle, { flex: 1 }]}>{f.reason}</Text>
+              <Text style={[styles.cardTitle, { color: f.paid ? theme.primary : colors.danger }]}>{formatEuro(f.amount)}</Text>
+            </View>
+            <View style={[styles.between, { marginTop: 6 }]}>
+              <Muted style={{ flex: 1, marginRight: 8 }}>
+                {view !== 'mine' ? `${personName(f)} · ` : ''}
+                {formatDate(f.fine_date)}
+                {!f.paid && f.due_date ? ` · scade il ${formatDate(f.due_date)}` : ''}
+              </Muted>
+              <Badge
+                text={f.paid ? 'Pagata' : isFineOverdue(f) ? 'In ritardo' : 'Da pagare'}
+                tone={f.paid ? 'success' : isFineOverdue(f) ? 'danger' : 'warning'}
+              />
+            </View>
+            {perms.canManageFines && (
+              <View style={[styles.row, { gap: 8, marginTop: 10 }]}>
+                <Button small title={f.paid ? 'Segna da pagare' : 'Segna pagata'} variant="secondary" onPress={() => togglePaid(f)} />
+                <Button small title="Elimina" variant="danger" onPress={() => remove(f)} />
+              </View>
+            )}
+          </Card>
+        ))
+      )}
+
+      {!loading && visible.length > 0 && (
+        <Totals
+          rows={
+            view === 'mine'
+              ? [
+                  { label: 'Totale da pagare', amount: visibleDue, color: colors.danger },
+                  { label: 'Totale già pagato', amount: visiblePaid, color: theme.primary },
+                ]
+              : view === 'late'
+                ? [{ label: 'Totale da incassare (in ritardo)', amount: visibleDue, color: colors.danger }]
+                : [
+                    { label: 'Totale incassato', amount: visiblePaid, color: theme.primary },
+                    { label: 'Totale da incassare', amount: visibleDue, color: colors.danger },
+                  ]
+          }
+          person={view !== 'mine' && person ? people.find(([k]) => k === person)?.[1] : undefined}
+        />
+      )}
+    </Screen>
+  );
+}
+
+/** Riquadro dei totali in fondo alla sezione */
+function Totals({ rows, person }: { rows: { label: string; amount: number; color: string }[]; person?: string }) {
+  return (
+    <Card style={{ marginTop: 6 }}>
+      {person ? <Muted style={{ marginBottom: 4 }}>Solo {person}</Muted> : null}
+      {rows.map((r) => (
+        <View key={r.label} style={[styles.between, { marginVertical: 3 }]}>
+          <Text style={[styles.cardTitle, { flex: 1, marginRight: 8 }]}>{r.label}</Text>
+          <Text style={[styles.cardTitle, { color: r.color, fontSize: 18 }]}>{formatEuro(r.amount)}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Summary({ fines }: { fines: Fine[] }) {
+  const theme = useTheme();
+  const byUser = new Map<string, { name: string; due: number; paid: number }>();
+  for (const f of fines) {
+    const row = byUser.get(personKey(f)) ?? { name: personName(f), due: 0, paid: 0 };
+    if (f.paid) row.paid += Number(f.amount);
+    else row.due += Number(f.amount);
+    byUser.set(personKey(f), row);
+  }
+  const rows = [...byUser.values()].sort((a, b) => b.due - a.due);
+  if (!rows.length) return <Empty text="Nessuna multa registrata" />;
+  return (
+    <>
+      {rows.map((r) => (
+        <Card key={r.name}>
+          <View style={styles.between}>
+            <Text style={[styles.cardTitle, { flex: 1, marginRight: 8 }]}>{r.name}</Text>
+            <Text style={[styles.cardTitle, { color: r.due > 0 ? colors.danger : theme.primary }]}>{formatEuro(r.due)}</Text>
+          </View>
+          <Muted>Già pagato: {formatEuro(r.paid)}</Muted>
+        </Card>
+      ))}
+    </>
+  );
+}

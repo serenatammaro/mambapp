@@ -1,0 +1,151 @@
+import * as Notifications from 'expo-notifications';
+import { router, Stack, usePathname } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
+import { LogBox, Platform, Text, View } from 'react-native';
+import { colors, Loading, styles } from '@/components/ui';
+import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { TeamProvider, useTeam } from '@/hooks/useTeam';
+import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
+import { watchForUpdates } from '@/lib/updates';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { ThemeProvider, useTheme } from '@/hooks/useTheme';
+
+configureNotificationHandler();
+
+// Avvisi noti e innocui di Expo Go su Android (le push richiedono la build di sviluppo)
+LogBox.ignoreLogs(['expo-notifications']);
+
+export default function RootLayout() {
+  // aggiornamenti dell'app installata: propone il riavvio quando una nuova versione e' pronta
+  useEffect(() => watchForUpdates(), []);
+  if (!isSupabaseConfigured) return <MissingConfig />;
+  return (
+    <AuthProvider>
+      <TeamProvider>
+        <ThemeProvider>
+          <RootNavigator />
+        </ThemeProvider>
+      </TeamProvider>
+    </AuthProvider>
+  );
+}
+
+function RootNavigator() {
+  const theme = useTheme();
+  const { session, profile, loading: authLoading } = useAuth();
+  const { current, loading: teamLoading } = useTeam();
+  const userId = session?.user.id;
+
+  usePushSetup(userId);
+
+  const ready = !authLoading && !(session && teamLoading);
+  const loggedIn = !!session;
+  const hasTeam = loggedIn && !!current;
+  useLanding(ready, loggedIn, hasTeam);
+
+  if (!ready) return <Loading />;
+
+  return (
+    <>
+    <StatusBar style={theme.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.primary },
+        headerTintColor: theme.onPrimary,
+        headerTitleStyle: { color: theme.onPrimary },
+        contentStyle: { backgroundColor: colors.background },
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
+      <Stack.Protected guard={!loggedIn}>
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={loggedIn && !hasTeam}>
+        <Stack.Screen name="onboarding" options={{ title: 'La tua squadra' }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={hasTeam}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="event/new" options={{ title: 'Nuovo evento', presentation: 'modal' }} />
+        <Stack.Screen name="event/[id]" options={{ title: 'Evento' }} />
+        <Stack.Screen name="fine/new" options={{ title: 'Nuova multa', presentation: 'modal' }} />
+        <Stack.Screen name="fine/rules" options={{ title: 'Tariffario multe' }} />
+        <Stack.Screen name="announcement/new" options={{ title: 'Scrivi alla squadra', presentation: 'modal' }} />
+        <Stack.Screen name="member/[id]" options={{ title: 'Giocatore' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifiche' }} />
+        <Stack.Screen name="team-settings" options={{ title: 'Impostazioni squadra' }} />
+        <Stack.Screen name="join" options={{ title: 'Altra squadra', presentation: 'modal' }} />
+        {/* il pannello esiste solo per il super admin: per gli altri la pagina non c'e' */}
+        <Stack.Protected guard={!!profile?.is_super_admin}>
+          <Stack.Screen name="superadmin" options={{ title: 'Super Admin' }} />
+        </Stack.Protected>
+        <Stack.Screen name="profile" options={{ title: 'Profilo' }} />
+      </Stack.Protected>
+      {/* guida pubblica: disponibile con e senza account */}
+      <Stack.Screen name="guide" options={{ title: 'Come funziona' }} />
+      {/* vetrina pubblica: disponibile con e senza account */}
+      <Stack.Screen name="teams/index" options={{ title: 'Le squadre' }} />
+      <Stack.Screen name="teams/[id]" options={{ title: 'Squadra' }} />
+      <Stack.Screen name="android" options={{ title: 'Scarica per Android' }} />
+    </Stack>
+    </>
+  );
+}
+
+/**
+ * Dopo l'accesso si arriva sempre sulla Home (o su "La tua squadra" se non si ha una squadra).
+ * La guida "Come funziona" non si apre da sola: e' linkata in "La tua squadra" e nella Home.
+ */
+function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean) {
+  const pathname = usePathname();
+  const previous = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!ready) return;
+    const state = !loggedIn ? 'out' : hasTeam ? 'team' : 'no-team';
+    if (previous.current === state) return;
+    const firstCheck = previous.current === null;
+    previous.current = state;
+    if (state === 'out') return;
+
+    setTimeout(() => {
+      // appena entrati (o se all'avvio si e' rimasti sulla guida) si va alla schermata principale
+      if (!firstCheck || pathname === '/guide') router.replace(hasTeam ? '/' : '/onboarding');
+    }, 0);
+  }, [ready, loggedIn, hasTeam, pathname]);
+}
+
+/** Registra il token push e apre la schermata giusta quando si tocca una notifica */
+function usePushSetup(userId: string | undefined) {
+  useEffect(() => {
+    if (!userId || Platform.OS === 'web') return;
+    registerForPush(userId).then((reason) => {
+      if (reason) console.log('[push]', reason);
+    });
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as Record<string, string>;
+      if (data?.request_id) router.push({ pathname: '/superadmin', params: { tab: 'codes' } });
+      else if (data?.type === 'support' && data?.support_id && response.notification.request.content.title?.startsWith('Messaggio'))
+        router.push({ pathname: '/superadmin', params: { tab: 'support' } });
+      else if (data?.event_id) router.push({ pathname: '/event/[id]', params: { id: data.event_id } });
+      else if (data?.type === 'fine') router.push('/(tabs)/fines');
+      else if (data?.type === 'announcement') router.push('/(tabs)/board');
+      else router.push('/notifications');
+    });
+    return () => sub.remove();
+  }, [userId]);
+}
+
+function MissingConfig() {
+  return (
+    <View style={[styles.loading, { padding: 24 }]}>
+      <Text style={styles.title}>Configurazione mancante</Text>
+      <Text style={styles.muted}>
+        Crea il file .env.local con EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (vedi
+        .env.example), poi riavvia con: npx expo start --clear
+      </Text>
+    </View>
+  );
+}

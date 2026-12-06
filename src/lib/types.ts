@@ -1,0 +1,199 @@
+// Tipi che rispecchiano le tabelle in supabase/migrations/
+
+export type MemberStatus = 'pending' | 'active';
+export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11';
+export type Position = 'portiere' | 'difensore' | 'centrocampista' | 'attaccante' | 'universale';
+export type EventType = 'match' | 'training' | 'friendly' | 'retreat' | 'social';
+export type AttendanceResponse = 'pending' | 'yes' | 'no';
+
+export interface Profile {
+  id: string;
+  username: string;
+  is_super_admin: boolean;
+  avatar_url: string | null;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  sport: Sport;
+  invite_code: string;
+  /** compare nella vetrina pubblica */
+  is_public: boolean;
+  colors: string[];
+  logo_url: string | null;
+  created_at: string;
+}
+
+export interface TeamMember {
+  team_id: string;
+  user_id: string;
+  is_admin: boolean;
+  is_mister: boolean;
+  is_esattore: boolean;
+  /** fa parte della rosa che gioca */
+  is_player: boolean;
+  /** la persona ha scelto di non comparire nella vetrina pubblica */
+  hide_public?: boolean;
+  status: MemberStatus;
+  jersey_number: number | null;
+  position: Position | null;
+  joined_at: string;
+  profile?: Pick<Profile, 'id' | 'username'> & { avatar_url?: string | null };
+  team?: Team;
+}
+
+export interface FineRule {
+  id: string;
+  team_id: string;
+  reason: string;
+  amount: number;
+}
+
+export interface Fine {
+  id: string;
+  team_id: string;
+  /** null se l'utente e' stato eliminato (multa pagata rimasta in cassa) */
+  user_id: string | null;
+  reason: string;
+  amount: number;
+  fine_date: string;
+  paid: boolean;
+  /** scadenza del pagamento (YYYY-MM-DD) */
+  due_date: string;
+  paid_at: string | null;
+  created_at: string;
+  profile?: Pick<Profile, 'username'>;
+}
+
+export interface TeamEvent {
+  id: string;
+  team_id: string;
+  /** tipi dell'evento (uno o piu'); il primo e' il principale */
+  types: EventType[];
+  title: string;
+  starts_at: string;
+  /** fine (es. ritiro di piu' giorni) */
+  ends_at: string | null;
+  /** visibile nella vetrina pubblica (le partite lo sono sempre) */
+  is_public: boolean;
+  location: string | null;
+  opponent: string | null;
+  notes: string | null;
+}
+
+export interface Attendance {
+  event_id: string;
+  user_id: string;
+  response: AttendanceResponse;
+  note: string | null;
+  responded_at: string | null;
+  profile?: Pick<Profile, 'username'>;
+}
+
+export interface Announcement {
+  id: string;
+  team_id: string;
+  created_by: string | null;
+  title: string;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  profile?: Pick<Profile, 'username'> | null;
+}
+
+export interface AppNotification {
+  id: string;
+  team_id: string | null;
+  type: 'fine' | 'announcement' | 'event' | 'membership' | 'support';
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  read_at: string | null;
+  created_at: string;
+}
+
+export const SPORT_LABELS: Record<Sport, string> = {
+  calcio5: 'Calcio a 5',
+  calcio7: 'Calcio a 7',
+  calcio8: 'Calcio a 8',
+  calcio11: 'Calcio a 11',
+};
+
+export const POSITION_LABELS: Record<Position, string> = {
+  portiere: 'Portiere',
+  difensore: 'Difensore',
+  centrocampista: 'Centrocampista',
+  attaccante: 'Attaccante',
+  universale: 'Universale',
+};
+
+export const EVENT_LABELS: Record<EventType, string> = {
+  match: 'Partita',
+  training: 'Allenamento',
+  friendly: 'Amichevole',
+  retreat: 'Ritiro',
+  social: 'Sociale',
+};
+
+export const EVENT_TYPES = Object.keys(EVENT_LABELS) as EventType[];
+
+/** Es. "Amichevole · Sociale" */
+export function eventTypesLabel(types: EventType[] | null | undefined): string {
+  return (types?.length ? types : (['social'] as EventType[])).map((t) => EVENT_LABELS[t] ?? t).join(' · ');
+}
+
+/** Cosa puo' fare l'utente nella squadra corrente (il super admin puo' tutto) */
+export interface Permissions {
+  isAdmin: boolean;
+  isMister: boolean;
+  isEsattore: boolean;
+  /** rosa e calendario: admin o mister */
+  canManageTeam: boolean;
+  /** convocazioni: solo mister */
+  canConvoke: boolean;
+  /** multe e tariffario: solo esattore */
+  canManageFines: boolean;
+}
+
+export function permissionsFor(m: TeamMember | null, superAdmin = false): Permissions {
+  const isAdmin = superAdmin || !!m?.is_admin;
+  const isMister = superAdmin || !!m?.is_mister;
+  const isEsattore = superAdmin || !!m?.is_esattore;
+  return {
+    isAdmin,
+    isMister,
+    isEsattore,
+    canManageTeam: isAdmin || isMister,
+    canConvoke: isMister,
+    canManageFines: isEsattore,
+  };
+}
+
+/** Etichette dei ruoli di un membro, es. ["Admin", "Mister"] */
+export function roleLabels(
+  m: Pick<TeamMember, 'is_admin' | 'is_mister' | 'is_esattore'> & { is_player?: boolean },
+  options: { includePlayer?: boolean } = { includePlayer: true },
+): string[] {
+  return [
+    options.includePlayer && m.is_player && 'Giocatore',
+    m.is_admin && 'Admin',
+    m.is_mister && 'Mister',
+    m.is_esattore && 'Esattore',
+  ].filter(Boolean) as string[];
+}
+
+/** Riepilogo della rosa: giocatori (ruolo Giocatore) e nomi dei mister, solo membri attivi */
+export function squadSummary(members: Pick<TeamMember, 'status' | 'is_mister' | 'is_player' | 'profile'>[]) {
+  const active = members.filter((m) => m.status === 'active');
+  const misters = active.filter((m) => m.is_mister).map((m) => m.profile?.username ?? '?');
+  return { players: active.filter((m) => m.is_player).length, misters };
+}
+
+/** Testo pronto da mostrare, es. "Rosa: 20 giocatori · Mister: Rossi" */
+export function squadSummaryText(members: Pick<TeamMember, 'status' | 'is_mister' | 'is_player' | 'profile'>[]): string {
+  const { players, misters } = squadSummary(members);
+  const rosa = `Rosa: ${players} ${players === 1 ? 'giocatore' : 'giocatori'}`;
+  if (!misters.length) return `${rosa} · Mister: da assegnare`;
+  return `${rosa} · ${misters.length > 1 ? 'Mister' : 'Mister'}: ${misters.join(', ')}`;
+}

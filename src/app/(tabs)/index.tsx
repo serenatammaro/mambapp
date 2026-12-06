@@ -1,0 +1,139 @@
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+import { EventCard } from '@/components/EventCard';
+import { TeamStripe } from '@/components/TeamColors';
+import { TeamLogo } from '@/components/TeamLogo';
+import { Button, Card, colors, Empty, Muted, Screen, SectionTitle, styles } from '@/components/ui';
+import { unwrap, useData } from '@/hooks/useData';
+import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
+import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
+import { supabase } from '@/lib/supabase';
+import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
+import { useTheme } from '@/hooks/useTheme';
+
+export default function HomeScreen() {
+  const theme = useTheme();
+  const { team, membership, perms } = useCurrentTeam();
+  const { memberships, selectTeam } = useTeam();
+  const otherTeams = memberships.filter((m) => m.status === 'active' && m.team_id !== team.id);
+  const userId = membership.user_id;
+
+  const { data, refreshing, reload } = useData(async () => {
+    const now = new Date().toISOString();
+    const [events, fines, news, pending, squad] = await Promise.all([
+      supabase.from('events').select('*').eq('team_id', team.id).gte('starts_at', now).order('starts_at').limit(3),
+      supabase.from('fines').select('amount, paid, due_date').eq('team_id', team.id).eq('user_id', userId),
+      supabase.from('announcements').select('*, profile:profiles(username)').eq('team_id', team.id).order('created_at', { ascending: false }).limit(1),
+      perms.canManageTeam
+        ? supabase.from('team_members').select('user_id', { count: 'exact', head: true }).eq('team_id', team.id).eq('status', 'pending')
+        : Promise.resolve({ count: 0 }),
+      supabase.from('team_members').select('status, is_mister, is_player, profile:profiles(username)').eq('team_id', team.id).eq('status', 'active'),
+    ]);
+    const evs = unwrap(events) as TeamEvent[];
+    const att = evs.length
+      ? (unwrap(
+          await supabase.from('event_attendance').select('event_id, response').eq('user_id', userId).in('event_id', evs.map((e) => e.id)),
+        ) as Pick<Attendance, 'event_id' | 'response'>[])
+      : [];
+    const myFines = unwrap(fines) as Pick<Fine, 'amount' | 'paid' | 'due_date'>[];
+    return {
+      events: evs,
+      responses: Object.fromEntries(att.map((a) => [a.event_id, a.response])),
+      due: myFines.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount), 0),
+      overdue: myFines.filter(isFineOverdue).length,
+      lastNews: (unwrap(news) as Announcement[])[0],
+      pendingCount: pending.count ?? 0,
+      squadText: squadSummaryText((unwrap(squad) ?? []) as unknown as TeamMember[]),
+    };
+  }, [team.id, userId, perms.canManageTeam]);
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={reload}>
+      <View style={{ borderRadius: 14, overflow: 'hidden', backgroundColor: theme.primary, marginBottom: 4 }}>
+        <View style={[styles.row, { padding: 14, gap: 14 }]}>
+          <TeamLogo uri={team.logo_url} name={team.name} teamColors={team.colors} size={64} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.onPrimary, fontSize: 22, fontWeight: '800' }} numberOfLines={2}>
+              {team.name}
+            </Text>
+            <Text style={{ color: theme.onPrimary, opacity: 0.85, marginTop: 2 }}>
+              {SPORT_LABELS[team.sport]} · {roleLabels(membership).join(' · ') || 'Membro'}
+            </Text>
+            {data?.squadText ? (
+              <Text style={{ color: theme.onPrimary, opacity: 0.85, marginTop: 2, fontSize: 13 }}>{data.squadText}</Text>
+            ) : null}
+          </View>
+        </View>
+        <TeamStripe colors={theme.teamColors} />
+      </View>
+
+      {otherTeams.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          <Muted style={{ alignSelf: 'center' }}>Cambia squadra:</Muted>
+          {otherTeams.map((m) => (
+            <Pressable
+              key={m.team_id}
+              onPress={() => selectTeam(m.team_id)}
+              style={[styles.row, { gap: 6, backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 20, paddingVertical: 4, paddingLeft: 4, paddingRight: 10 }]}
+            >
+              <TeamLogo uri={m.team?.logo_url} name={m.team?.name ?? '?'} teamColors={m.team?.colors} size={24} />
+              <Text style={{ fontWeight: '600', color: colors.text }}>{m.team?.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {perms.canManageTeam && (data?.pendingCount ?? 0) > 0 && (
+        <Card onPress={() => router.push('/(tabs)/roster')} style={{ marginTop: 12, backgroundColor: colors.warningLight }}>
+          <Text style={styles.cardTitle}>{data?.pendingCount} richieste di ingresso da approvare</Text>
+          <Muted>Vai alla Rosa per approvarle</Muted>
+        </Card>
+      )}
+
+      <SectionTitle>Le mie multe</SectionTitle>
+      <Card onPress={() => router.push('/(tabs)/fines')}>
+        <View style={styles.between}>
+          <Muted>Da pagare</Muted>
+          <Text style={[styles.cardTitle, { color: (data?.due ?? 0) > 0 ? colors.danger : theme.primary, fontSize: 22 }]}>
+            {formatEuro(data?.due ?? 0)}
+          </Text>
+        </View>
+        {data?.overdue ? (
+          <Text style={{ color: colors.danger, marginTop: 4, fontWeight: '600' }}>
+            {data.overdue === 1 ? '1 multa in ritardo' : `${data.overdue} multe in ritardo`}
+          </Text>
+        ) : null}
+      </Card>
+
+      <SectionTitle>Prossimi impegni</SectionTitle>
+      {data?.events.length ? (
+        data.events.map((e) => <EventCard key={e.id} event={e} myResponse={data.responses[e.id]} />)
+      ) : (
+        <Empty text="Nessun impegno in programma" icon="calendar-outline" />
+      )}
+      {perms.canManageTeam && <Button title="Nuovo evento" icon="add" variant="secondary" onPress={() => router.push('/event/new')} />}
+
+      <SectionTitle>Ultima comunicazione</SectionTitle>
+      {data?.lastNews ? (
+        <Card onPress={() => router.push('/(tabs)/board')}>
+          <Text style={styles.cardTitle}>{data.lastNews.title}</Text>
+          <Text style={{ marginTop: 6, color: colors.text }} numberOfLines={3}>
+            {data.lastNews.body}
+          </Text>
+          <Muted style={{ marginTop: 8, fontSize: 12 }}>
+            {data.lastNews.profile?.username ?? 'Squadra'} · {formatDateTime(data.lastNews.created_at)}
+          </Muted>
+        </Card>
+      ) : (
+        <Empty text="Nessuna comunicazione" icon="megaphone-outline" />
+      )}
+      {/* piè di pagina: sempre in fondo allo schermo, anche quando la pagina è corta */}
+      <View style={{ marginTop: 'auto', paddingTop: 24 }}>
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <Button small title="Guarda le altre squadre" icon="shield-outline" variant="ghost" onPress={() => router.push('/teams')} />
+          <Button small title="Come funziona" icon="help-circle-outline" variant="ghost" onPress={() => router.push('/guide')} />
+        </View>
+      </View>
+    </Screen>
+  );
+}
