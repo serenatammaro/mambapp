@@ -82,8 +82,7 @@ Identificativo app: `com.mambapp.app` (modificabile in `app.json` prima della pr
 
 - **Web (iPhone e computer):** https://mambapp.expo.app — da Safari: Condividi → Aggiungi alla schermata Home.
   Aggiornare: `rm -rf dist && npx expo export --platform web && EAS_NO_VCS=1 npx eas-cli deploy --prod`
-- **Android (APK):** `EAS_NO_VCS=1 npx eas-cli build --platform android --profile preview`
-  Il link di installazione è nella pagina della build su expo.dev.
+- **Android (APK):** `npx eas-cli build --platform android --profile preview`, poi pubblicare il file come nuova release (nome `MambApp.apk`) nel repository pubblico https://github.com/serenatammaro/mambapp-android: il link di /android punta sempre all’ultima release.
 - **Aggiornamenti senza reinstallare** (solo modifiche al codice JavaScript, non a pacchetti nativi):
   `EAS_NO_VCS=1 npx eas-cli update --channel preview --environment preview --message "descrizione"`
   Se si aggiunge un pacchetto con codice nativo, aumentare `version` in `app.json` e rifare la build.

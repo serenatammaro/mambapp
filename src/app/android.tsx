@@ -4,8 +4,8 @@ import { Linking, Text, View } from 'react-native';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button, Muted, Screen, styles } from '@/components/ui';
 
-/** Aggiornare questo indirizzo quando si pubblica un nuovo APK (pagina della build su expo.dev) */
-export const ANDROID_APK_URL = 'https://expo.dev/artifacts/eas/QkPu4Bfjiu6KydyTUqKSE2cbOOMkKgTw_jfcE_Q9auI.apk';
+/** Ultima versione dell'APK, pubblicata come release su GitHub (il link non scade e resta uguale per le nuove versioni) */
+export const ANDROID_APK_URL = 'https://github.com/serenatammaro/mambapp-android/releases/latest/download/MambApp.apk';
 
 export default function AndroidDownloadScreen() {
   return (
