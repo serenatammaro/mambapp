@@ -85,11 +85,13 @@ export function AdminTeamsList({ teams, onChanged }: { teams: AdminTeam[]; onCha
                   .map((m) => (
                     <View key={m.user_id} style={[styles.row, { gap: 10 }]}>
                       <Avatar uri={m.profile?.avatar_url} name={m.profile?.username} size={28} />
-                      <Text style={{ color: colors.text, flex: 1 }}>{m.profile?.username}</Text>
-                      <Badge
-                        text={m.status === 'pending' ? 'In attesa' : roleLabels(m).join(' · ') || 'Membro'}
-                        tone={m.status === 'pending' ? 'warning' : 'success'}
-                      />
+                      <View style={{ flex: 1, alignItems: 'flex-start', gap: 4 }}>
+                        <Text style={{ color: colors.text }}>{m.profile?.username}</Text>
+                        <Badge
+                          text={m.status === 'pending' ? 'In attesa' : roleLabels(m).join(' · ') || 'Membro'}
+                          tone={m.status === 'pending' ? 'warning' : 'success'}
+                        />
+                      </View>
                     </View>
                   ))}
                 {isMember && (
