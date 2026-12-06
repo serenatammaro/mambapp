@@ -11,7 +11,7 @@ Nome sviluppatore: è il nome che appare sullo store sotto “MambApp”. Con un
 
 ## Da fare prima dell’invio
 
-- [ ] **Email di contatto dedicata** (es. un nuovo indirizzo solo per MambApp). Gli store la mostrano pubblicamente. Va scritta in `src/lib/contact.ts`.
+- [x] **Email di contatto**: mambappteam@gmail.com (in `src/lib/contact.ts`, mostrata in Privacy ed Eliminazione account).
 - [ ] **Account demo per i revisori**: l’app richiede l’accesso, quindi Apple e Google vogliono username e password di prova, con una squadra di esempio già pronta (qualche evento, una multa, una comunicazione).
 - [ ] **Screenshot**: almeno 2 per Android e 3 per iPhone (6,9" o 6,5"). Si possono fare dal simulatore iPhone sul Mac.
 - [ ] **Notifiche push su Android**: per la versione Play Store serve collegare Firebase (gratuito). Senza, l’app funziona ma su Android non arrivano le push.
