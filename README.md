@@ -81,16 +81,14 @@ Identificativo app: `com.mambapp.app` (modificabile in `app.json` prima della pr
 ## Distribuzione alfa (gratuita)
 
 - **Web (iPhone e computer):** https://mambapp.expo.app — da Safari: Condividi → Aggiungi alla schermata Home.
-  Aggiornare: `rm -rf dist && npx expo export --platform web && EAS_NO_VCS=1 npx eas-cli deploy --prod`
+  Aggiornare: `rm -rf dist && npx expo export --platform web && npx eas-cli deploy --prod`
 - **Android (APK):** `npx eas-cli build --platform android --profile preview`, poi pubblicare il file come nuova release (nome `MambApp.apk`) nel repository pubblico https://github.com/serenatammaro/mambapp-android: il link di /android punta sempre all’ultima release.
 - **Aggiornamenti senza reinstallare** (solo modifiche al codice JavaScript, non a pacchetti nativi):
-  `EAS_NO_VCS=1 npx eas-cli update --channel preview --environment preview --message "descrizione"`
+  `npx eas-cli update --channel preview --environment preview --message "descrizione"`
   Se si aggiunge un pacchetto con codice nativo, aumentare `version` in `app.json` e rifare la build.
 
-### Nota su git (temporanea)
-Finché non sono installati gli Xcode Command Line Tools (`xcode-select --install`), `git` sul Mac non funziona.
-Per questo i comandi EAS usano `EAS_NO_VCS=1` e il server di sviluppo va avviato così:
-```bash
-export PATH="$HOME/.local/nogit:$HOME/.local/node/bin:$PATH" && npx expo start --go
-```
-Dopo l'installazione dei Command Line Tools si può eliminare `~/.local/nogit` e usare `npm start`.
+### Codice e versioni
+Il codice è salvato nel repository privato https://github.com/serenatammaro/mambapp.
+Dopo ogni modifica: `git add -A && git commit -m "descrizione" && git push`.
+
+Avvio del server di sviluppo: `npm start` (Expo Go) oppure `npm run web`.
