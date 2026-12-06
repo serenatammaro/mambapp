@@ -161,14 +161,15 @@ export default function ProfileScreen() {
       <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
       <Button title="Salva username" variant="secondary" onPress={saveUsername} />
       {Platform.OS !== 'web' && <Button title="Verifica notifiche push" icon="notifications-outline" variant="secondary" onPress={testPush} />}
-      <Button title="Come funziona (guida)" icon="help-circle-outline" variant="secondary" onPress={() => router.push('/guide')} />
       {profile?.is_super_admin && <Button title="Pannello Super Admin" icon="shield-outline" variant="secondary" onPress={() => router.push('/superadmin')} />}
       <Button title="Esci" icon="log-out-outline" variant="danger" onPress={logout} />
       {!profile?.is_super_admin && (
         <Button title="Elimina il mio account" icon="trash-outline" variant="ghost" onPress={deleteMyAccount} />
       )}
-      <View style={{ alignItems: 'center', marginTop: 16 }}>
-        <Muted>Hai un problema o un suggerimento?</Muted>
+      <View style={{ alignItems: 'center', marginTop: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+        <Muted>Qualcosa non è chiaro?</Muted>
+        <Button small title="Come funziona MambApp" icon="help-circle-outline" variant="ghost" onPress={() => router.push('/guide')} />
+        <Muted style={{ marginTop: 6 }}>Hai un problema o un suggerimento?</Muted>
         <ContactTeam context="Profilo" />
       </View>
     </Screen>
