@@ -8,8 +8,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.mambapp.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.mambapp.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.mambapp.app",
@@ -79,6 +82,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/01182b3f-e973-431a-b27b-d782d340515d"
-    }
+    },
+    "description": "Gestione interna della squadra di calcio: rosa, calendario, convocazioni, multe e bacheca."
   }
 }

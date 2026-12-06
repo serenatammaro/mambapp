@@ -33,10 +33,19 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://pvofffqjeqcdzvtnhgda.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_I5myCNpytoCCfeqE-ARHEw_q0-7xBxg"
       },
-      "channel": "production"
+      "channel": "production",
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {}
+    }
   }
 }

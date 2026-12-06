@@ -90,6 +90,9 @@ function RootNavigator() {
       <Stack.Screen name="teams/index" options={{ title: 'Le squadre' }} />
       <Stack.Screen name="teams/[id]" options={{ title: 'Squadra' }} />
       <Stack.Screen name="android" options={{ title: 'Scarica per Android' }} />
+      {/* pagine pubbliche richieste dagli store */}
+      <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+      <Stack.Screen name="delete-account" options={{ title: 'Eliminare l’account' }} />
     </Stack>
     </>
   );

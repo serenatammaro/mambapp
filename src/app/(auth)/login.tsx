@@ -53,6 +53,7 @@ export default function LoginScreen() {
         </View>
         <Button title="Guarda le squadre" icon="shield-outline" variant="ghost" onPress={() => router.push('/teams')} />
         <Button title="Come funziona MambApp" icon="help-circle-outline" variant="ghost" onPress={() => router.push('/guide')} />
+        <Button small title="Privacy" variant="ghost" onPress={() => router.push('/privacy')} />
       </Screen>
     </KeyboardAvoidingView>
   );

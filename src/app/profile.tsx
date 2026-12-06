@@ -171,6 +171,7 @@ export default function ProfileScreen() {
         <Button small title="Come funziona MambApp" icon="help-circle-outline" variant="ghost" onPress={() => router.push('/guide')} />
         <Muted style={{ marginTop: 6 }}>Hai un problema o un suggerimento?</Muted>
         <ContactTeam context="Profilo" />
+        <Button small title="Privacy" variant="ghost" onPress={() => router.push('/privacy')} />
       </View>
     </Screen>
   );

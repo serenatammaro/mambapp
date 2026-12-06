@@ -85,6 +85,7 @@ export default function RegisterScreen() {
         </View>
         <Button title="Guarda le squadre" icon="shield-outline" variant="ghost" onPress={() => router.push('/teams')} />
         <Button title="Come funziona MambApp" icon="help-circle-outline" variant="ghost" onPress={() => router.push('/guide')} />
+        <Button small title="Registrandoti accetti l’informativa privacy" variant="ghost" onPress={() => router.push('/privacy')} />
       </Screen>
     </KeyboardAvoidingView>
   );
