@@ -37,6 +37,13 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "simulator": {
+      "extends": "production",
+      "ios": {
+        "simulator": true
+      },
+      "channel": "production"
     }
   },
   "submit": {
