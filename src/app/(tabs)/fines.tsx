@@ -147,7 +147,7 @@ export default function FinesScreen() {
       ) : view === 'summary' ? (
         <Summary fines={visible} />
       ) : visible.length === 0 ? (
-        <Empty text="Nessuna multa 🎉" icon="happy-outline" />
+        <Empty text="Nessuna multa" icon="happy-outline" />
       ) : (
         visible.map((f) => (
           <Card key={f.id}>

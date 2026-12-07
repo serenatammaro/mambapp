@@ -61,7 +61,7 @@ export default function ProfileScreen() {
 
   async function testPush() {
     const reason = await registerForPush(session!.user.id);
-    showMessage(reason ? 'Notifiche push non attive' : 'Notifiche push attive ✅', reason ?? 'Questo dispositivo riceverà le notifiche.');
+    showMessage(reason ? 'Notifiche push non attive' : 'Notifiche push attive', reason ?? 'Questo dispositivo riceverà le notifiche.');
   }
 
   async function deleteMyAccount() {

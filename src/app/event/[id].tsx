@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -100,8 +101,16 @@ export default function EventDetailScreen() {
         </View>
         <Text style={[styles.title, { marginTop: 8, marginBottom: 4 }]}>{event.title}</Text>
         {event.opponent ? <Text style={styles.cardTitle}>vs {event.opponent}</Text> : null}
-        <Muted style={{ marginTop: 6 }}>🗓 {formatEventWhen(event.starts_at, event.ends_at)}</Muted>
-        {event.location ? <Muted>📍 {event.location}</Muted> : null}
+        <View style={[styles.row, { gap: 6, marginTop: 6 }]}>
+          <Ionicons name="calendar-outline" size={16} color={colors.muted} />
+          <Muted>{formatEventWhen(event.starts_at, event.ends_at)}</Muted>
+        </View>
+        {event.location ? (
+          <View style={[styles.row, { gap: 6, marginTop: 2 }]}>
+            <Ionicons name="location-outline" size={16} color={colors.muted} />
+            <Muted>{event.location}</Muted>
+          </View>
+        ) : null}
         {event.notes ? <Text style={{ marginTop: 8, color: colors.text }}>{event.notes}</Text> : null}
       </Card>
 
@@ -136,7 +145,7 @@ export default function EventDetailScreen() {
       )}
 
       <SectionTitle>
-        Convocati: {count('yes')} ✅ · {count('no')} ❌ · {count('pending')} ⏳
+        Convocati: {count('yes')} presenti · {count('no')} assenti · {count('pending')} da confermare
       </SectionTitle>
       {attendance.length === 0 && <Empty text="Nessun convocato" />}
       {attendance.map((a) => (

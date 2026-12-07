@@ -36,7 +36,7 @@ export default function MyTeamsScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ headerRight: () => <HeaderIcon name="person-circle-outline" onPress={() => router.push('/profile')} /> }} />
-      <Title>Ciao {profile?.username ?? ''}! ⚽</Title>
+      <Title>Ciao {profile?.username ?? ''}!</Title>
       <Muted style={{ marginTop: -8, marginBottom: 12 }}>
         {list.length > 1 ? 'Scegli la squadra in cui entrare.' : 'Tocca la squadra per entrare.'}
       </Muted>

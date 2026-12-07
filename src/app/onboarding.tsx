@@ -31,7 +31,7 @@ export default function OnboardingScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ headerRight: () => <HeaderIcon name="log-out-outline" onPress={logout} /> }} />
-      <Title>Ciao {profile?.username ?? ''}! ⚽</Title>
+      <Title>Ciao {profile?.username ?? ''}!</Title>
       <Text style={{ fontSize: 16, color: colors.text, marginTop: -8, marginBottom: 4 }}>Che bello averti a bordo di MambApp.</Text>
       <Muted style={{ marginBottom: 14 }}>Da qui scegli cosa vuoi fare: entrare nella tua squadra o crearne una nuova.</Muted>
 
