@@ -119,7 +119,7 @@ export default function FinesScreen() {
       />
 
       {view !== 'mine' && people.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12, flexGrow: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'flex-start' }}>
           {[[null, 'Tutti'] as [string | null, string], ...people].map(([key, label]) => {
             const on = person === key;
             return (
