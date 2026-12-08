@@ -13,7 +13,7 @@ Nome sviluppatore: è il nome che appare sullo store sotto “MambApp”. Con un
 
 - [x] **Email di contatto**: mambappteam@gmail.com (in `src/lib/contact.ts`, mostrata in Privacy ed Eliminazione account).
 - [x] **Account demo per i revisori**: demo_revisore nella squadra "Demo FC" (con Giulia e Marta). Login e note per i revisori in `store/account-demo.local.md` (solo su questo Mac).
-- [ ] **Screenshot**: almeno 2 per Android e 3 per iPhone (6,9" o 6,5"). Si possono fare dal simulatore iPhone sul Mac.
+- [x] **Screenshot**: almeno 2 per Android e 3 per iPhone (6,9" o 6,5"). Si possono fare dal simulatore iPhone sul Mac.
 - [ ] **Notifiche push su Android**: per la versione Play Store serve collegare Firebase (gratuito). Senza, l’app funziona ma su Android non arrivano le push.
 
 ## Indirizzi da inserire negli store
