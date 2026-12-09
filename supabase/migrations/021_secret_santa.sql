@@ -424,8 +424,9 @@ begin
 end;
 $$;
 
--- sorteggio: un unico giro casuale che rispetta le esclusioni e, se possibile,
--- non ripete gli abbinamenti dell'anno prima. Notifica chi ha l'app.
+-- sorteggio: se possibile un unico giro casuale (niente coppie che si scambiano il
+-- regalo), altrimenti qualsiasi abbinamento valido. Rispetta le esclusioni e, se
+-- possibile, non ripete gli abbinamenti dell'anno prima. Notifica chi ha l'app.
 create or replace function public.santa_draw(p_santa uuid)
 returns int language plpgsql security definer set search_path = public as $$
 declare
@@ -443,6 +444,7 @@ declare
   r int;
   attempt int;
   ok boolean := false;
+  v_cycle boolean;
 begin
   select season, draw_count > 0 into v_season, v_redraw from secret_santas where id = p_santa;
 
@@ -466,14 +468,24 @@ begin
   join secret_santa_participants pr on pr.id = a.receiver_id
   where s.team_id = v_team and s.season = v_season - 1;
 
-  for attempt in 1..3000 loop
+  -- 1) un unico giro senza ripetere l'anno prima  2) un unico giro
+  -- 3) qualsiasi abbinamento valido senza ripetere l'anno prima  4) qualsiasi abbinamento valido
+  -- (con poche persone e piu' esclusioni sulla stessa persona il giro unico puo' essere impossibile)
+  for attempt in 1..4000 loop
+    v_cycle := attempt <= 2000;
     select array_agg(x order by random()) into v_perm from generate_series(1, n) x;
     ok := true;
     for i in 1..n loop
-      g := v_perm[i];
-      r := v_perm[i % n + 1];
-      if (least(v_ids[g], v_ids[r])::text || '|' || greatest(v_ids[g], v_ids[r])::text) = any(v_excl)
-         or (attempt <= 1500 and (v_keys[g] || '>' || v_keys[r]) = any(v_prev)) then
+      if v_cycle then
+        g := v_perm[i];
+        r := v_perm[i % n + 1];
+      else
+        g := i;
+        r := v_perm[i];
+      end if;
+      if g = r
+         or (least(v_ids[g], v_ids[r])::text || '|' || greatest(v_ids[g], v_ids[r])::text) = any(v_excl)
+         or (attempt % 2000 between 1 and 1000 and (v_keys[g] || '>' || v_keys[r]) = any(v_prev)) then
         ok := false;
         exit;
       end if;
@@ -486,7 +498,9 @@ begin
 
   delete from secret_santa_assignments where santa_id = p_santa;
   insert into secret_santa_assignments (giver_id, santa_id, receiver_id)
-  select v_ids[v_perm[k]], p_santa, v_ids[v_perm[k % n + 1]] from generate_series(1, n) k;
+  select case when v_cycle then v_ids[v_perm[k]] else v_ids[k] end, p_santa,
+         case when v_cycle then v_ids[v_perm[k % n + 1]] else v_ids[v_perm[k]] end
+  from generate_series(1, n) k;
   update secret_santas set drawn_at = now(), draw_count = draw_count + 1 where id = p_santa;
 
   insert into notifications (user_id, team_id, type, title, body, data)

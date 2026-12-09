@@ -630,6 +630,30 @@ console.log('\n— Secret Santa —');
     join secret_santa_assignments a1 on a1.giver_id=g1.id and a1.receiver_id=r1.id
     where a2.santa_id=$2`, [santa, santa2])).rows[0].c;
   ok(repeats === 0, 'il sorteggio dell\'anno dopo non ripete gli abbinamenti');
+  // pochi partecipanti e due esclusioni sulla stessa persona (caso reale: 4 persone)
+  await db.query(`insert into team_creation_codes (code) values ('SQ-SANTA003')`);
+  const capo = await mk('capo4'), v = await mk('violetta'), ch = await mk('chiara4'), se = await mk('sere4');
+  const t4 = (await as(capo, `select create_team('Quattro', 'calcio5', '{}', 'SQ-SANTA003') id`)).rows[0].id;
+  const code4 = (await db.query('select invite_code from teams where id=$1', [t4])).rows[0].invite_code;
+  for (const u of [v, ch, se]) await as(u, `select join_team($1)`, [code4]);
+  await as(capo, `update team_members set status='active' where team_id=$1`, [t4]);
+  const s4 = (await as(capo, `select santa_create($1) id`, [t4])).rows[0].id;
+  const p4 = async (u) => (await db.query(`select id from secret_santa_participants where santa_id=$1 and user_id=$2`, [s4, u])).rows[0].id;
+  const [pv, pch, pse, pcapo] = [await p4(v), await p4(ch), await p4(se), await p4(capo)];
+  await as(capo, `select santa_set_exclusion($1, $2, true)`, [pv, pch]);
+  await as(capo, `select santa_set_exclusion($1, $2, true)`, [pv, pse]);
+  let ok4 = true;
+  for (let i = 0; i < 10; i++) {
+    const err = await denied(capo, `select santa_draw($1)`, [s4]);
+    const m = Object.fromEntries((await db.query(`select giver_id, receiver_id from secret_santa_assignments where santa_id=$1`, [s4])).rows.map((r) => [r.giver_id, r.receiver_id]));
+    if (err || Object.keys(m).length !== 4 || new Set(Object.values(m)).size !== 4 || Object.entries(m).some(([g, r]) => g === r)
+      || [pch, pse].includes(m[pv]) || m[pch] === pv || m[pse] === pv) ok4 = false;
+  }
+  ok(ok4, '4 persone e 2 esclusioni sulla stessa persona: il sorteggio riesce (coppie che si scambiano il regalo)');
+  await as(capo, `select santa_set_exclusion($1, $2, true)`, [pv, pcapo]);
+  const imp = await denied(capo, `select santa_draw($1)`, [s4]);
+  ok(!!imp && imp.includes('esclusioni'), 'sorteggio davvero impossibile: messaggio chiaro');
+
   await setNow('2028-12-02 12:00+01');
   await db.query(`select santa_cleanup()`);
   ok((await db.query(`select count(*)::int c from secret_santas where season=2026`)).rows[0].c === 0, 'le stagioni vecchie vengono cancellate');
