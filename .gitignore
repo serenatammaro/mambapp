@@ -46,3 +46,4 @@ yarn-error.*
 # credenziali dell account demo per i revisori degli store (non su GitHub)
 store/account-demo.local.json
 store/account-demo.local.md
+store/*.aab
