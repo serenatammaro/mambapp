@@ -16,6 +16,7 @@ import {
   SantaParticipant,
   SantaWish,
   SecretSanta,
+  sortByName,
 } from '@/lib/santa';
 import { supabase } from '@/lib/supabase';
 
@@ -34,7 +35,7 @@ export default function SecretSantaScreen() {
       supabase.from('secret_santa_assignments').select('giver_id, receiver_id').eq('santa_id', santa.id),
       supabase.from('secret_santa_wishes').select('participant_id, wishlist'),
     ]);
-    const participants = unwrap(parts) as SantaParticipant[];
+    const participants = sortByName(unwrap(parts) as SantaParticipant[]);
     let babboName = participants.find((p) => p.user_id && p.user_id === santa.santa_user_id)?.display_name ?? null;
     if (!babboName && santa.santa_user_id) {
       const { data: prof } = await supabase.from('profiles').select('username').eq('id', santa.santa_user_id).maybeSingle();
@@ -173,17 +174,6 @@ export default function SecretSantaScreen() {
                 </View>
               </Pressable>
             )}
-
-            <SectionTitle>La mia lista dei desideri</SectionTitle>
-            <Field
-              label="Idee regalo (la vede solo chi ti fa il regalo)"
-              value={wishText}
-              onChangeText={setWish}
-              multiline
-              maxLength={500}
-              placeholder="es. calzettoni rosa, una borraccia, cioccolato fondente…"
-            />
-            {wish !== null && wish !== myWish && <Button title="Salva la lista" icon="checkmark" onPress={saveWish} loading={busy} />}
           </>
         ) : (
           <Card style={{ marginTop: 10 }}>
@@ -193,8 +183,42 @@ export default function SecretSantaScreen() {
 
         <SectionTitle>Partecipanti ({participants.length})</SectionTitle>
         <Card>
-          <Text style={{ color: colors.text, lineHeight: 22 }}>{participants.map((p) => p.display_name).join(' · ') || 'Nessuno'}</Text>
+          {/* elenco in ordine alfabetico su due colonne: prima si legge la sinistra, poi la destra */}
+          {participants.length ? (
+            <View style={{ flexDirection: 'row' }}>
+              {[participants.slice(0, Math.ceil(participants.length / 2)), participants.slice(Math.ceil(participants.length / 2))].map((col, c) => (
+                <View key={c} style={{ flex: 1, paddingRight: c === 0 ? 8 : 0 }}>
+                  {col.map((p) => (
+                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 }}>
+                      <Ionicons name="gift-outline" size={16} color={SANTA_COLORS.red} />
+                      <Text style={{ color: colors.text, flexShrink: 1 }} numberOfLines={1}>
+                        {p.display_name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Muted>Nessuno</Muted>
+          )}
         </Card>
+
+        {me && (
+          <>
+            <SectionTitle>La mia lista dei desideri</SectionTitle>
+            <Field
+              label="Idee regalo (la vede solo chi ti fa il regalo)"
+              value={wishText}
+              onChangeText={setWish}
+              multiline
+              maxLength={500}
+              placeholder="es. calzettoni rosa, una borraccia, cioccolato fondente…"
+            />
+            {/* sempre visibile: la pagina non "salta" mentre si scrive */}
+            <Button title="Salva la lista" icon="checkmark" onPress={saveWish} loading={busy} disabled={wish === null || wish === myWish} />
+          </>
+        )}
 
         {!isBabbo && membership.is_admin && (
           <Button small title="Diventa Babbo Natale" icon="swap-horizontal" variant="ghost" onPress={becomeBabbo} />

@@ -53,6 +53,13 @@ export function formatDay(day: string): string {
   return `${d}/${m}/${y}`;
 }
 
+/** Ordine alfabetico italiano, senza distinguere maiuscole/minuscole e accenti */
+export const compareNames = (a: string, b: string) => a.localeCompare(b, 'it', { sensitivity: 'base' });
+
+export function sortByName<T extends { display_name: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => compareNames(a.display_name, b.display_name));
+}
+
 /** Chiama una funzione del database; restituisce il messaggio d'errore o null */
 export async function santaRpc(name: string, args: Record<string, unknown>): Promise<string | null> {
   const { error } = await supabase.rpc(name, args);

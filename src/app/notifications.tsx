@@ -20,7 +20,7 @@ const ICONS = {
 
 export default function NotificationsScreen() {
   const theme = useTheme();
-  const { memberships, current, selectTeam } = useTeam();
+  const { memberships, current, selectTeam, reload: reloadTeams } = useTeam();
   const { data, loading, refreshing, reload } = useData(
     async () =>
       unwrap(await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100)) as AppNotification[],
@@ -34,13 +34,29 @@ export default function NotificationsScreen() {
     if (!n.read_at) await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id);
     // la notifica riguarda un'altra squadra: prima si passa a quella squadra
     if (n.team_id && n.team_id !== current?.team_id) {
-      const target = memberships.find((m) => m.team_id === n.team_id && m.status === 'active');
+      let target = memberships.find((m) => m.team_id === n.team_id && m.status === 'active');
+      if (!target) {
+        // l'elenco delle squadre sul telefono puo' essere vecchio (es. richiesta appena approvata): si ricontrolla
+        const { data: fresh } = await supabase
+          .from('team_members')
+          .select('team_id')
+          .eq('team_id', n.team_id)
+          .eq('user_id', n.user_id)
+          .eq('status', 'active')
+          .maybeSingle();
+        if (fresh) {
+          await reloadTeams();
+          target = { team_id: n.team_id } as (typeof memberships)[number];
+        }
+      }
       if (!target) {
         reload();
         return showMessage(n.title, n.body);
       }
       selectTeam(n.team_id);
     }
+    // richiesta di ingresso approvata: si apre la Home della nuova squadra
+    if (n.type === 'membership' && n.title === 'Richiesta approvata') return router.navigate('/(tabs)');
     if (n.data?.request_id) router.push({ pathname: '/superadmin', params: { tab: 'codes' } });
     else if (n.type === 'support') {
       // messaggio all'assistenza: il super admin lo apre nel pannello; la risposta per l'utente e' gia' nel testo

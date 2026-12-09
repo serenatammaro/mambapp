@@ -17,6 +17,8 @@ import {
   SantaParticipant,
   SantaWish,
   SecretSanta,
+  compareNames,
+  sortByName,
 } from '@/lib/santa';
 import { supabase } from '@/lib/supabase';
 import { TeamMember } from '@/lib/types';
@@ -39,11 +41,11 @@ export default function SantaManageScreen() {
     ]);
     return {
       santa,
-      participants: unwrap(parts) as SantaParticipant[],
+      participants: sortByName(unwrap(parts) as SantaParticipant[]),
       assignments: unwrap(assigns) as SantaAssignment[],
       wishes: unwrap(wishes) as SantaWish[],
       exclusions: unwrap(excl) as SantaExclusion[],
-      members: (unwrap(members) as unknown as Member[]).sort((a, b) => (a.profile?.username ?? '').localeCompare(b.profile?.username ?? '')),
+      members: (unwrap(members) as unknown as Member[]).sort((a, b) => compareNames(a.profile?.username ?? '', b.profile?.username ?? '')),
     };
   }, [team.id]);
 
@@ -220,7 +222,7 @@ export default function SantaManageScreen() {
 
   const visibleAssignments = assignments
     .filter((a) => showAll || !participants.find((p) => p.id === a.giver_id)?.user_id)
-    .sort((a, b) => nameOf(a.giver_id).localeCompare(nameOf(b.giver_id)));
+    .sort((a, b) => compareNames(nameOf(a.giver_id), nameOf(b.giver_id)));
 
   return (
     <View style={{ flex: 1 }}>
