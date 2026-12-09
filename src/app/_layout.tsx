@@ -77,6 +77,8 @@ function RootNavigator() {
         <Stack.Screen name="member/[id]" options={{ title: 'Giocatore' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifiche' }} />
         <Stack.Screen name="team-settings" options={{ title: 'Impostazioni squadra' }} />
+        <Stack.Screen name="secret-santa/index" options={{ title: 'Secret Santa' }} />
+        <Stack.Screen name="secret-santa/manage" options={{ title: 'Babbo Natale' }} />
         <Stack.Screen name="join" options={{ title: 'Altra squadra', presentation: 'modal' }} />
         {/* il pannello esiste solo per il super admin: per gli altri la pagina non c'e' */}
         <Stack.Protected guard={!!profile?.is_super_admin}>
@@ -143,6 +145,7 @@ function usePushSetup(userId: string | undefined) {
       else if (data?.type === 'support' && data?.support_id && response.notification.request.content.title?.startsWith('Messaggio'))
         router.push({ pathname: '/superadmin', params: { tab: 'support' } });
       else if (data?.event_id) router.push({ pathname: '/event/[id]', params: { id: data.event_id } });
+      else if (data?.type === 'santa') router.push('/secret-santa');
       else if (data?.type === 'fine') router.push('/(tabs)/fines');
       else if (data?.type === 'announcement') router.push('/(tabs)/board');
       else router.push('/notifications');

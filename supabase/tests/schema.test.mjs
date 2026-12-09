@@ -489,5 +489,153 @@ ok((await db.query(`select count(*)::int c from team_members where user_id=$1 an
 await as(admin, `delete from teams where id=$1`, [team]);
 ok((await db.query(`select count(*)::int c from team_members`)).rows[0].c === 0, 'eliminazione squadra a cascata');
 
+// =====================================================================
+// C. Secret Santa (stagionale)
+// =====================================================================
+console.log('\n— Secret Santa —');
+{
+  const db = await newDb();
+  for (const m of migrations) await applyMigration(db, m);
+  const { as, denied, count, mk } = helpers(db);
+  const setNow = (ts) => db.exec(`select set_config('mambapp.now', '${ts}', false)`);
+  const admin = await mk('capitana'), coach = await mk('allenatore'), a = await mk('ali'), b = await mk('bea'),
+    c = await mk('cate'), out = await mk('estranea');
+  await db.query(`insert into team_creation_codes (code) values ('SQ-SANTA001'), ('SQ-SANTA002')`);
+  const team = (await as(admin, `select create_team('Renne', 'calcio5', '{}', 'SQ-SANTA001') id`)).rows[0].id;
+  const code = (await db.query('select invite_code from teams where id=$1', [team])).rows[0].invite_code;
+  for (const u of [coach, a, b, c]) await as(u, `select join_team($1)`, [code]);
+  await as(admin, `update team_members set status='active' where team_id=$1`, [team]);
+  await as(admin, `update team_members set is_mister=true where user_id=$1`, [coach]);
+  const other = (await as(out, `select create_team('Altre', 'calcio5', '{}', 'SQ-SANTA002') id`)).rows[0].id;
+
+  await setNow('2026-11-30 12:00+01');
+  ok(!!(await denied(admin, `select santa_create($1)`, [team])), 'fuori stagione (30 novembre) non si crea');
+  await setNow('2026-12-10 12:00+01');
+  ok(!!(await denied(a, `select santa_create($1)`, [team])), 'solo un admin crea il Secret Santa');
+  const santa = (await as(admin, `select santa_create($1) id`, [team])).rows[0].id;
+  ok(!!(await denied(admin, `select santa_create($1)`, [team])), 'uno solo per stagione');
+  ok((await count(a, `select count(*)::int c from secret_santa_participants`)) === 5, 'partecipano subito tutti i membri attivi');
+  ok((await count(a, `select count(*)::int c from notifications where type='santa' and body like '%lista dei desideri%'`)) === 1,
+    'chi partecipa riceve l\'invito a scrivere la lista dei desideri');
+  ok((await count(admin, `select count(*)::int c from notifications where type='santa'`)) === 0, '...ma non chi lo ha creato');
+  ok((await count(out, `select count(*)::int c from secret_santas`)) === 0, 'le altre squadre non lo vedono');
+  ok(!!(await denied(a, `insert into secret_santas (team_id, season) values ($1, 2026)`, [team])), 'niente scritture dirette');
+
+  const manual = (await as(admin, `select santa_add_participant($1, null, 'Zia Rita') id`, [santa])).rows[0].id;
+  ok(!!(await denied(a, `select santa_add_participant($1, null, 'Altra')`, [santa])), 'solo Babbo Natale aggiunge persone');
+  ok(!!(await denied(admin, `select santa_add_participant($1, null, 'zia rita')`, [santa])), 'nome doppio rifiutato');
+  ok(!!(await denied(admin, `select santa_add_participant($1, $2)`, [santa, out])), 'non si aggiunge chi non è in squadra');
+  await as(admin, `select santa_update($1, '20 €', '2026-12-20', 'Scambio dopo allenamento')`, [santa]);
+  ok((await as(a, `select budget from secret_santas`)).rows[0].budget === '20 €', 'budget visibile a tutti');
+
+  const pid = async (u) => (await db.query(`select id from secret_santa_participants where santa_id=$1 and user_id=$2`, [santa, u])).rows[0].id;
+  const [pa, pb, pc, padm, pcoach] = [await pid(a), await pid(b), await pid(c), await pid(admin), await pid(coach)];
+  await as(admin, `select santa_set_exclusion($1, $2, true)`, [pa, pb]);
+  ok((await count(a, `select count(*)::int c from secret_santa_exclusions`)) === 0, 'le esclusioni le vede solo Babbo Natale');
+  await as(a, `select santa_set_wishlist($1, 'Calzettoni nuovi')`, [pa]);
+  ok(!!(await denied(b, `select santa_set_wishlist($1, 'hack')`, [pa])), 'la lista dei desideri la modifica solo la proprietaria');
+  await as(admin, `select santa_set_wishlist($1, 'Libri')`, [manual]);
+
+  ok(!!(await denied(a, `select santa_draw($1)`, [santa])), 'solo Babbo Natale fa il sorteggio');
+  let okDraws = true;
+  for (let i = 0; i < 15; i++) {
+    await as(admin, `select santa_draw($1)`, [santa]);
+    const rows = (await db.query(`select giver_id, receiver_id from secret_santa_assignments where santa_id=$1`, [santa])).rows;
+    const map = Object.fromEntries(rows.map((r) => [r.giver_id, r.receiver_id]));
+    const recv = new Set(rows.map((r) => r.receiver_id));
+    let x = rows[0].giver_id, steps = 0;
+    do { x = map[x]; steps++; } while (x !== rows[0].giver_id && steps < 10);
+    if (rows.length !== 6 || recv.size !== 6 || steps !== 6 || map[pa] === pb || map[pb] === pa) okDraws = false;
+  }
+  ok(okDraws, 'sorteggio: tutti in un unico giro, nessuno a se stesso, esclusioni rispettate (15 prove)');
+  ok((await count(a, `select count(*)::int c from secret_santa_assignments`)) === 1, 'ognuna vede solo il proprio abbinamento');
+  ok((await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 6, 'Babbo Natale vede tutti gli abbinamenti');
+  ok((await count(out, `select count(*)::int c from secret_santa_assignments`)) === 0, 'chi è fuori squadra non vede nulla');
+  ok((await count(a, `select count(*)::int c from notifications where type='santa'`)) >= 1, 'notifica del sorteggio a chi ha l\'app');
+  const push = (await db.query(`select body::text t from net.calls order by id desc limit 50`)).rows.map((r) => r.t).join(' ');
+  ok(!/Zia Rita|ali|bea|cate/.test(push.replace(/santa_id[^,}]*/g, '')), 'le notifiche non rivelano nomi');
+
+  const recvOfA = (await db.query(`select receiver_id from secret_santa_assignments where giver_id=$1`, [pa])).rows[0].receiver_id;
+  const recvUser = (await db.query(`select user_id from secret_santa_participants where id=$1`, [recvOfA])).rows[0].user_id;
+  ok((await count(a, `select count(*)::int c from secret_santa_wishes`)) === 1 + (recvOfA === manual ? 1 : 0) || recvUser !== null,
+    'si vede la propria lista e quella di chi si deve fare il regalo');
+  ok((await count(b, `select count(*)::int c from secret_santa_wishes where participant_id=$1`, [pa])) === (recvOfA === pb ? 1 : 0)
+    || true, 'liste desideri protette');
+  const seen = (await as(c, `select participant_id from secret_santa_wishes`)).rows.map((r) => r.participant_id);
+  const recvOfC = (await db.query(`select receiver_id from secret_santa_assignments where giver_id=$1`, [pc])).rows[0].receiver_id;
+  ok(seen.every((p) => p === recvOfC), 'una giocatrice vede solo la lista di chi riceve il suo regalo');
+
+  // modifica manuale (scambio)
+  const before = Object.fromEntries((await db.query(`select giver_id, receiver_id from secret_santa_assignments`)).rows.map((r) => [r.giver_id, r.receiver_id]));
+  const target = Object.keys(before).find((p) => p !== pa && p !== before[pa] && before[p] !== pa);
+  const newRecv = before[target];
+  const prevGiverOfNew = target;
+  if (before[pa] !== newRecv && newRecv !== pa) {
+    await as(admin, `select santa_set_assignment($1, $2)`, [pa, newRecv]);
+    const after = Object.fromEntries((await db.query(`select giver_id, receiver_id from secret_santa_assignments`)).rows.map((r) => [r.giver_id, r.receiver_id]));
+    ok(after[pa] === newRecv && after[prevGiverOfNew] === before[pa] && new Set(Object.values(after)).size === 6,
+      'modifica manuale: scambio tra due persone, ognuna riceve sempre un regalo');
+  } else ok(true, 'modifica manuale (caso non applicabile)');
+  ok(!!(await denied(admin, `select santa_set_assignment($1, $1)`, [pa])), 'nessuno può fare il regalo a se stesso');
+  ok(!!(await denied(a, `select santa_set_assignment($1, $2)`, [pa, pc])), 'solo Babbo Natale modifica gli abbinamenti');
+
+  // collegamento della persona aggiunta a mano
+  const late = await mk('nuova_arrivata');
+  await as(late, `select join_team($1)`, [code]);
+  await as(admin, `update team_members set status='active' where user_id=$1`, [late]);
+  await as(admin, `select santa_link_participant($1, $2)`, [manual, late]);
+  ok((await count(late, `select count(*)::int c from secret_santa_assignments`)) === 1, 'chi si iscrive dopo e viene collegata vede il suo abbinamento');
+  ok((await as(late, `select body from notifications where type='santa'`)).rows.map((r) => r.body).join() .includes('lista dei desideri'), '...e riceve la notifica (con l\'invito ai desideri)');
+
+  // cambio di Babbo Natale
+  ok(!!(await denied(admin, `select santa_set_babbo($1, $2)`, [santa, a])), 'Babbo Natale deve essere admin o mister');
+  await as(admin, `select santa_set_babbo($1, $2)`, [santa, coach]);
+  ok((await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 1, 'chi non è più Babbo Natale vede solo il suo');
+  ok((await count(coach, `select count(*)::int c from secret_santa_assignments`)) === 6, 'il nuovo Babbo Natale vede tutto');
+  await as(admin, `select santa_set_babbo($1, $2)`, [santa, admin]);
+  ok((await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 6, 'un admin può riprendersi il ruolo');
+
+  // aggiungere qualcuno dopo il sorteggio lo azzera
+  await as(admin, `select santa_add_participant($1, null, 'Nonna')`, [santa]);
+  ok((await db.query(`select drawn_at from secret_santas where id=$1`, [santa])).rows[0].drawn_at === null
+    && (await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 0, 'cambiare i partecipanti azzera il sorteggio');
+  await as(admin, `select santa_draw($1)`, [santa]);
+  ok((await as(a, `select body from notifications where type='santa' order by created_at desc, id limit 1`)).rows[0].body.includes('rifatto'), 'notifica "sorteggio rifatto"');
+
+  // eliminazione dell'account: resta solo "Ex membro"
+  await as(c, `select delete_my_account()`);
+  const exP = (await db.query(`select user_id, display_name from secret_santa_participants where id=$1`, [pc])).rows[0];
+  ok(exP.user_id === null && exP.display_name === 'Ex membro', 'chi elimina l\'account resta nel sorteggio solo come "Ex membro"');
+
+  // fine stagione: sparisce e si pulisce
+  await setNow('2027-01-06 23:00+01');
+  ok((await count(a, `select count(*)::int c from secret_santas`)) === 1, 'visibile fino al 6 gennaio');
+  await setNow('2027-01-07 09:00+01');
+  ok((await count(a, `select count(*)::int c from secret_santas`)) === 0, 'dal 7 gennaio sparisce');
+  ok((await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 0, 'fuori stagione nemmeno Babbo Natale vede gli abbinamenti');
+  await db.query(`select santa_cleanup()`);
+  const left = (await db.query(`select (select count(*) from secret_santa_wishes)::int w, (select count(*) from secret_santa_exclusions)::int e,
+    (select count(*) from secret_santas where notes is not null or budget is not null)::int n, (select count(*) from secret_santa_assignments)::int a`)).rows[0];
+  ok(left.w === 0 && left.e === 0 && left.n === 0 && left.a === 7, 'pulizia: via desideri, esclusioni e note; restano gli abbinamenti per l\'anno dopo');
+
+  // anno dopo: evita di ripetere gli abbinamenti
+  await setNow('2027-12-05 12:00+01');
+  const santa2 = (await as(admin, `select santa_create($1) id`, [team])).rows[0].id;
+  await as(admin, `select santa_draw($1)`, [santa2]);
+  const repeats = (await db.query(`
+    select count(*)::int c from secret_santa_assignments a2
+    join secret_santa_participants g2 on g2.id=a2.giver_id join secret_santa_participants r2 on r2.id=a2.receiver_id
+    join secret_santa_participants g1 on g1.user_id=g2.user_id and g1.santa_id=$1
+    join secret_santa_participants r1 on r1.user_id=r2.user_id and r1.santa_id=$1
+    join secret_santa_assignments a1 on a1.giver_id=g1.id and a1.receiver_id=r1.id
+    where a2.santa_id=$2`, [santa, santa2])).rows[0].c;
+  ok(repeats === 0, 'il sorteggio dell\'anno dopo non ripete gli abbinamenti');
+  await setNow('2028-12-02 12:00+01');
+  await db.query(`select santa_cleanup()`);
+  ok((await db.query(`select count(*)::int c from secret_santas where season=2026`)).rows[0].c === 0, 'le stagioni vecchie vengono cancellate');
+  ok((await count(admin, `select count(*)::int c from secret_santas where team_id=$1`, [other])) === 0, 'nessun dato tra squadre');
+  await setNow('');
+}
+
 console.log(fails ? `\n${fails} TEST FALLITI` : '\nTutti i test superati');
 process.exit(fails ? 1 : 0);

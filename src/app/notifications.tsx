@@ -15,6 +15,7 @@ const ICONS = {
   event: 'calendar-outline',
   membership: 'people-outline',
   support: 'chatbubble-ellipses-outline',
+  santa: 'gift-outline',
 } as const;
 
 export default function NotificationsScreen() {
@@ -48,6 +49,7 @@ export default function NotificationsScreen() {
     }
     else if (n.data?.creation_code) return; // il codice e' gia' inserito nel modulo: niente da aprire
     else if (n.data?.event_id) router.push({ pathname: '/event/[id]', params: { id: n.data.event_id } });
+    else if (n.type === 'santa') router.push('/secret-santa');
     else if (n.type === 'fine') router.push('/(tabs)/fines');
     else if (n.type === 'announcement') router.push('/(tabs)/board');
     else if (n.type === 'membership') router.push('/(tabs)/roster');

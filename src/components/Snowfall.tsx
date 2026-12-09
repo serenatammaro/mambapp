@@ -1,0 +1,93 @@
+// Fiocchi di neve che scendono sopra la schermata (decorazione, non intercetta i tocchi).
+// Si spengono se il telefono ha attivo "Riduci movimento".
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SANTA_COLORS } from '@/lib/santa';
+
+const FLAKES = 26;
+
+/** Numero "casuale" ma sempre uguale per lo stesso fiocco (0..1): niente Math.random durante il render */
+const rnd = (i: number, k: number) => {
+  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+interface Flake {
+  x: number;
+  size: number;
+  duration: number;
+  delay: number;
+  sway: number;
+  opacity: number;
+}
+
+function FallingFlake({ flake, height }: { flake: Flake; height: number }) {
+  const [progress] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: flake.duration,
+        easing: Easing.linear,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    );
+    const timer = setTimeout(() => anim.start(), flake.delay);
+    return () => {
+      clearTimeout(timer);
+      anim.stop();
+    };
+  }, [progress, flake.duration, flake.delay]);
+
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-30, height + 30] });
+  const translateX = progress.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [0, flake.sway, 0, -flake.sway, 0],
+  });
+  const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
+
+  return (
+    <Animated.View
+      style={{ position: 'absolute', top: 0, left: flake.x, opacity: flake.opacity, transform: [{ translateY }, { translateX }, { rotate }] }}
+    >
+      <Ionicons name="snow" size={flake.size} color={SANTA_COLORS.snow} />
+    </Animated.View>
+  );
+}
+
+export function Snowfall() {
+  const { width, height } = useWindowDimensions();
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion, () => setReduceMotion(false));
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => sub.remove();
+  }, []);
+
+  // posizioni sparse calcolate una volta sola per larghezza dello schermo
+  const flakes = useMemo<Flake[]>(
+    () =>
+      Array.from({ length: FLAKES }, (_, i) => ({
+        x: rnd(i, 1) * (width - 20),
+        size: 10 + rnd(i, 2) * 14,
+        duration: 7000 + rnd(i, 3) * 7000,
+        // i primi partono subito, gli altri un po' dopo: la neve "arriva" piano piano
+        delay: i < 8 ? rnd(i, 4) * 600 : rnd(i, 4) * 9000,
+        sway: 10 + rnd(i, 5) * 25,
+        opacity: 0.45 + rnd(i, 6) * 0.5,
+      })),
+    [width],
+  );
+
+  if (reduceMotion !== false) return null;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {flakes.map((f, i) => (
+        <FallingFlake key={i} flake={f} height={height} />
+      ))}
+    </View>
+  );
+}

@@ -107,7 +107,7 @@ export interface Announcement {
 export interface AppNotification {
   id: string;
   team_id: string | null;
-  type: 'fine' | 'announcement' | 'event' | 'membership' | 'support';
+  type: 'fine' | 'announcement' | 'event' | 'membership' | 'support' | 'santa';
   title: string;
   body: string;
   data: Record<string, string>;

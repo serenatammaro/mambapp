@@ -6,7 +6,7 @@ import { Button, colors, Muted, Screen, SectionTitle, Title } from '@/components
 import { SUPPORT_EMAIL } from '@/lib/contact';
 
 /** Data dell'ultima modifica: aggiornarla quando si cambia il testo */
-const UPDATED = '6 dicembre 2026';
+const UPDATED = '10 dicembre 2026';
 
 function P({ children }: { children: ReactNode }) {
   return <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22, marginBottom: 10 }}>{children}</Text>;
@@ -32,6 +32,10 @@ export default function PrivacyScreen() {
       </P>
       <P>• Notifiche: l’identificativo del dispositivo per le notifiche push, se le autorizzi.</P>
       <P>
+        • Secret Santa (solo dal 1° dicembre al 6 gennaio, se la squadra lo organizza): partecipanti, eventuali nomi di persone
+        senza app aggiunti da chi organizza, lista dei desideri, budget, data dello scambio, esclusioni e abbinamenti.
+      </P>
+      <P>
         Non chiediamo nome, cognome, data di nascita, telefono, posizione o altri dati personali. Non usiamo pubblicità,
         né strumenti di tracciamento o profilazione, e non vendiamo né cediamo i dati a nessuno.
       </P>
@@ -42,6 +46,10 @@ export default function PrivacyScreen() {
         l’esattore). Se la squadra sceglie di essere pubblica, chiunque vede nome, logo, mister, rosa ed eventi pubblici; mai
         email, multe, bacheca o codice invito. Ognuno può scegliere dal proprio Profilo di non comparire nella pagina
         pubblica.
+      </P>
+      <P>
+        Nel Secret Santa ognuno vede solo a chi fa il regalo e la lista dei desideri di quella persona; chi organizza
+        (Babbo Natale) vede tutti gli abbinamenti.
       </P>
       <P>
         L’amministratore tecnico di MambApp può accedere ai dati solo per assistenza, sicurezza e gestione del servizio.
@@ -58,6 +66,11 @@ export default function PrivacyScreen() {
         Finché il tuo account esiste. Quando lo elimini, cancelliamo subito username, email, password, foto, appartenenza alle
         squadre, convocazioni e notifiche. Le multe già pagate restano nella cassa della squadra, senza il tuo nome, come “Ex
         membro”.
+      </P>
+      <P>
+        Secret Santa: il 7 gennaio sparisce dall’app; liste dei desideri, note, budget ed esclusioni vengono cancellati.
+        Restano solo partecipanti e abbinamenti dell’ultima edizione, per evitare di ripeterli l’anno dopo, e poi vengono
+        cancellati anche quelli.
       </P>
 
       <SectionTitle>I tuoi diritti</SectionTitle>

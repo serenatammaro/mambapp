@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { EventCard } from '@/components/EventCard';
@@ -8,6 +9,7 @@ import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -87,6 +89,19 @@ export default function HomeScreen() {
         <Card onPress={() => router.push('/(tabs)/roster')} style={{ marginTop: 12, backgroundColor: colors.warningLight }}>
           <Text style={styles.cardTitle}>{data?.pendingCount} richieste di ingresso da approvare</Text>
           <Muted>Vai alla Rosa per approvarle</Muted>
+        </Card>
+      )}
+
+      {isSantaSeason() && (
+        <Card onPress={() => router.push('/secret-santa')} style={{ marginTop: 12, backgroundColor: SANTA_COLORS.red, borderColor: SANTA_COLORS.red }}>
+          <View style={[styles.row, { gap: 12 }]}>
+            <Ionicons name="gift" size={30} color="#FFFFFF" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.cardTitle, { color: '#FFFFFF', fontSize: 17 }]}>Secret Santa</Text>
+              <Text style={{ color: '#FFFFFF', opacity: 0.9 }}>Scopri a chi fai il regalo di Natale</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+          </View>
         </Card>
       )}
 
