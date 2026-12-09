@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { eventTone, RESPONSE_LABELS } from '@/components/EventCard';
 import {
   Badge,
@@ -31,7 +31,8 @@ export default function EventDetailScreen() {
   const { team, membership, perms } = useCurrentTeam();
   const userId = membership.user_id;
   const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // risposta in corso di salvataggio (per la rotellina sul tasto giusto)
+  const [saving, setSaving] = useState<AttendanceResponse | null>(null);
 
   const { data, loading, refreshing, reload } = useData(async () => {
     const [event, attendance, members] = await Promise.all([
@@ -58,15 +59,18 @@ export default function EventDetailScreen() {
   const count = (r: AttendanceResponse) => attendance.filter((a) => a.response === r).length;
 
   async function respond(response: AttendanceResponse) {
-    setBusy(true);
+    setSaving(response);
     const { error } = await supabase
       .from('event_attendance')
       .update({ response, note: (note ?? mine?.note ?? '').trim() || null, responded_at: new Date().toISOString() })
       .eq('event_id', id)
       .eq('user_id', userId);
-    setBusy(false);
-    if (error) return showMessage('Errore', errorMessage(error));
-    reload();
+    if (error) {
+      setSaving(null);
+      return showMessage('Errore', errorMessage(error));
+    }
+    await reload();
+    setSaving(null);
   }
 
   async function convoke(userIds: string[]) {
@@ -130,13 +134,30 @@ export default function EventDetailScreen() {
                 placeholder="es. arrivo 10 minuti in ritardo"
               />
               <View style={[styles.row, { gap: 10 }]}>
-                <View style={{ flex: 1 }}>
-                  <Button title="Ci sono" icon="checkmark-circle" onPress={() => respond('yes')} loading={busy} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button title="Non ci sono" icon="close-circle" variant="danger" onPress={() => respond('no')} loading={busy} />
-                </View>
+                <ChoiceButton
+                  title="Ci sono"
+                  icon="checkmark-circle"
+                  color={YES_COLOR}
+                  selected={mine.response === 'yes'}
+                  loading={saving === 'yes'}
+                  disabled={!!saving}
+                  onPress={() => respond('yes')}
+                />
+                <ChoiceButton
+                  title="Non ci sono"
+                  icon="close-circle"
+                  color={colors.danger}
+                  selected={mine.response === 'no'}
+                  loading={saving === 'no'}
+                  disabled={!!saving}
+                  onPress={() => respond('no')}
+                />
               </View>
+              <Muted style={{ marginTop: 8, textAlign: 'center' }}>
+                {mine.response === 'pending'
+                  ? 'Non hai ancora risposto: ci sei?'
+                  : `Hai risposto: ${mine.response === 'yes' ? 'ci sono' : 'non ci sono'}. Puoi cambiare idea quando vuoi.`}
+              </Muted>
             </>
           )}
         </Card>
@@ -187,5 +208,50 @@ export default function EventDetailScreen() {
 
       {perms.canManageTeam && <Button title="Elimina evento" icon="trash-outline" variant="danger" onPress={deleteEvent} />}
     </Screen>
+  );
+}
+
+const YES_COLOR = '#2E7D32';
+
+/** Tasto di risposta alla convocazione: pieno e con la spunta quando e' la risposta data */
+function ChoiceButton({
+  title,
+  icon,
+  color,
+  selected,
+  loading,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  icon: 'checkmark-circle' | 'close-circle';
+  color: string;
+  selected: boolean;
+  loading: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const fg = selected ? '#FFFFFF' : colors.muted;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      style={({ pressed }) => [
+        styles.button,
+        { flex: 1, backgroundColor: selected ? color : colors.card, borderColor: selected ? color : colors.border },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={selected ? '#FFFFFF' : color} />
+      ) : (
+        <View style={styles.row}>
+          <Ionicons name={selected ? icon : (`${icon}-outline` as const)} size={20} color={selected ? '#FFFFFF' : color} style={{ marginRight: 6 }} />
+          <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
