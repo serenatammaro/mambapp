@@ -231,7 +231,8 @@ function ChoiceButton({
   disabled: boolean;
   onPress: () => void;
 }) {
-  const fg = selected ? '#FFFFFF' : colors.muted;
+  // quello non scelto resta colorato (bordo e testo) per far capire che si puo' sempre cambiare
+  const fg = selected ? '#FFFFFF' : color;
   return (
     <Pressable
       onPress={onPress}
@@ -240,7 +241,7 @@ function ChoiceButton({
       accessibilityState={{ selected, disabled }}
       style={({ pressed }) => [
         styles.button,
-        { flex: 1, backgroundColor: selected ? color : colors.card, borderColor: selected ? color : colors.border },
+        { flex: 1, backgroundColor: selected ? color : colors.card, borderColor: color },
         pressed && { opacity: 0.7 },
       ]}
     >
