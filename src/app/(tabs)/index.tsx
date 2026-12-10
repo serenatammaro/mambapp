@@ -9,6 +9,7 @@ import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { useFeature } from '@/lib/plans';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -19,6 +20,7 @@ export default function HomeScreen() {
   const { memberships, selectTeam } = useTeam();
   const otherTeams = memberships.filter((m) => m.status === 'active' && m.team_id !== team.id);
   const userId = membership.user_id;
+  const hasStats = useFeature('stats');
 
   const { data, refreshing, reload } = useData(async () => {
     const now = new Date().toISOString();
@@ -120,16 +122,18 @@ export default function HomeScreen() {
         ) : null}
       </Card>
 
-      <Card onPress={() => router.push('/stats')} style={{ marginTop: 12 }}>
-        <View style={[styles.row, { gap: 12 }]}>
-          <Ionicons name="stats-chart" size={24} color={theme.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>{perms.canManageTeam ? 'Statistiche presenze' : 'Le mie presenze'}</Text>
-            <Muted>Allenamenti e partite, con grafico e filtri</Muted>
+      {hasStats && (
+        <Card onPress={() => router.push('/stats')} style={{ marginTop: 12 }}>
+          <View style={[styles.row, { gap: 12 }]}>
+            <Ionicons name="stats-chart" size={24} color={theme.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>{perms.canManageTeam ? 'Statistiche presenze' : 'Le mie presenze'}</Text>
+              <Muted>Allenamenti e partite, con grafico e filtri</Muted>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </View>
-      </Card>
+        </Card>
+      )}
 
       <SectionTitle>Prossimi impegni</SectionTitle>
       {data?.events.length ? (

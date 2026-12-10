@@ -23,6 +23,7 @@ import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { formatEventWhen } from '@/lib/format';
 import { canSetOutcome, OUTCOME_LABELS } from '@/lib/attendance';
+import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Attendance, AttendanceOutcome, AttendanceResponse, eventTypesLabel, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -39,6 +40,8 @@ export default function EventDetailScreen() {
   // convocazione di cui mister/admin stanno correggendo la presenza
   const [editing, setEditing] = useState<Attendance | null>(null);
   const [savingOutcome, setSavingOutcome] = useState(false);
+  // la correzione delle presenze fa parte delle statistiche (a pagamento)
+  const hasStats = useFeature('stats');
 
   const { data, loading, refreshing, reload } = useData(async () => {
     const [event, attendance, members] = await Promise.all([
@@ -67,7 +70,7 @@ export default function EventDetailScreen() {
     a.outcome ? (a.outcome === 'present' ? 'yes' : 'no') : a.response;
   const count = (r: AttendanceResponse) => attendance.filter((a) => finalResponse(a) === r).length;
   const corrected = attendance.filter((a) => a.outcome).length;
-  const canCorrect = perms.canManageTeam && canSetOutcome(event.starts_at);
+  const canCorrect = hasStats && perms.canManageTeam && canSetOutcome(event.starts_at);
   const nameOf = (uid: string | null | undefined) => members.find((m) => m.user_id === uid)?.profile?.username ?? 'mister/admin';
 
   async function saveOutcome(outcome: AttendanceOutcome | null, outcomeNote: string) {

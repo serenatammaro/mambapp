@@ -7,6 +7,7 @@ import { unwrap, useData } from '@/hooks/useData';
 import { Avatar } from '@/components/Avatar';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDate, formatEuro } from '@/lib/format';
+import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Fine, Position, POSITION_LABELS, roleLabels, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -19,6 +20,7 @@ export default function MemberScreen() {
   const { team, membership, perms } = useCurrentTeam();
   const { reload: reloadTeams } = useTeam();
   const isMe = id === membership.user_id;
+  const hasStats = useFeature('stats');
 
   const { data, loading, reload } = useData(async () => {
     const [m, f] = await Promise.all([
@@ -60,7 +62,7 @@ export default function MemberScreen() {
         <Muted>{m.position ? POSITION_LABELS[m.position] : 'Ruolo non indicato'}</Muted>
       </Card>
 
-      {(perms.canManageTeam || isMe) && (
+      {hasStats && (perms.canManageTeam || isMe) && (
         <Button
           title={isMe ? 'Le mie presenze' : 'Statistiche presenze'}
           icon="stats-chart-outline"

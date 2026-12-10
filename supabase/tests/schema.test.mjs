@@ -221,6 +221,14 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   for (const e of [t1, t2, m1]) await as(mister, `insert into event_attendance (event_id,user_id) values ($1,$2),($1,$3)`, [e, p1, p2]);
   await db.query(`update event_attendance set response='yes' where event_id = any($1)`, [[t1, t2, m1]]);
   await db.query(`update event_attendance set response='no' where event_id=$1 and user_id=$2`, [t2, p2]);
+  await db.query(`update teams set plan='free' where id=$1`, [team]);
+  ok(/piani Base/.test(await denied(mister, `select * from attendance_stats($1)`, [team])), 'squadra Gratuita: niente statistiche');
+  ok(/piani Base/.test(await denied(mister, `select set_attendance_outcome($1,$2,'absent')`, [t1, p1])), 'squadra Gratuita: niente correzione presenze');
+  await db.query(`update teams set plan='base' where id=$1`, [team]);
+  ok((await as(mister, `select * from attendance_stats($1)`, [team])).rows.length === 2, 'squadra Base: statistiche disponibili');
+  await db.query(`update teams set plan='pro' where id=$1`, [team]);
+  ok((await as(mister, `select * from attendance_stats($1)`, [team])).rows.length === 2, 'squadra Pro: statistiche disponibili');
+  await db.query(`update teams set plan='founder' where id=$1`, [team]);
   ok(!!(await denied(p1, `update event_attendance set response='no' where event_id=$1 and user_id=$2`, [t1, p1])), 'a evento iniziato il giocatore non cambia risposta');
   ok(!!(await denied(p1, `update event_attendance set outcome='present' where event_id=$1 and user_id=$2`, [t1, p1])), 'il giocatore non si corregge la presenza');
   ok(!!(await denied(p1, `select set_attendance_outcome($1,$2,'absent')`, [t1, p2])), 'il giocatore non corregge le presenze altrui');
@@ -249,6 +257,7 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   ok((await stats(mister, ['training'])).find((x) => x.user_id === p1).present === 2, 'correzione annullata: torna la risposta del giocatore');
   await db.query(`delete from notifications where title='Presenza aggiornata'`);
   await db.query(`delete from events where id = any($1)`, [[t1, t2, m1]]);
+  await db.query(`update teams set plan='free' where id=$1`, [team]);
 }
 
 // --- scadenze multe e promemoria automatici ---
@@ -555,10 +564,18 @@ ok(!!(await denied(p1, `select send_support_message('troppi messaggi insieme')`)
 
 // --- piani squadra (predisposizione funzioni a pagamento) ---
 ok((await db.query(`select plan from teams where id=$1`, [team])).rows[0].plan === 'free', 'una squadra nuova parte dal piano Gratuito');
-ok((await as(p1, `select team_has_feature($1, 'stats') ok`, [team])).rows[0].ok === true, 'oggi tutte le funzioni sono gratuite');
-await db.query(`insert into premium_features (feature, min_plan, description) values ('stats', 'pro', 'Statistiche')`);
-ok((await as(p1, `select team_has_feature($1, 'stats') ok`, [team])).rows[0].ok === false, 'una funzione Pro è bloccata per il piano Gratuito');
+ok((await as(p1, `select team_has_feature($1, 'stats') ok`, [team])).rows[0].ok === false, 'statistiche a pagamento: bloccate per il piano Gratuito');
+ok((await as(p1, `select team_has_feature($1, 'esempio') ok`, [team])).rows[0].ok === true, 'le altre funzioni restano gratuite');
+await db.query(`insert into premium_features (feature, min_plan, description) values ('esempio', 'pro', 'Esempio')`);
+ok((await as(p1, `select team_has_feature($1, 'esempio') ok`, [team])).rows[0].ok === false, 'una funzione Pro è bloccata per il piano Gratuito');
 ok((await as(p1, `select team_has_feature($1, 'calendario') ok`, [team])).rows[0].ok === true, 'le funzioni non in elenco restano gratuite');
+await db.query(`insert into premium_features (feature, min_plan) values ('esempio_base', 'base')`);
+await as(outsider, `select admin_set_team_plan($1, 'base')`, [team]);
+ok((await as(p1, `select team_has_feature($1, 'esempio_base') ok`, [team])).rows[0].ok === true, 'il piano Base sblocca le funzioni Base');
+ok((await as(p1, `select team_has_feature($1, 'esempio') ok`, [team])).rows[0].ok === false, 'il piano Base non sblocca le funzioni Pro');
+await as(outsider, `select admin_set_team_plan($1, 'pro')`, [team]);
+ok((await as(p1, `select team_has_feature($1, 'esempio_base') ok`, [team])).rows[0].ok === true, 'il piano Pro ha anche le funzioni Base');
+await as(outsider, `select admin_set_team_plan($1, 'free')`, [team]);
 ok(!!(await denied(admin, `select admin_set_team_plan($1, 'founder')`, [team])), "l'admin di squadra non cambia il piano");
 ok(!!(await denied(admin, `update teams set plan='founder' where id=$1`, [team])), 'il piano non si modifica direttamente');
 await as(outsider, `select admin_set_team_plan($1, 'pro')`, [team]);
@@ -567,7 +584,7 @@ await as(outsider, `select admin_set_team_plan($1, 'founder')`, [team]);
 await db.query(`insert into premium_features (feature, min_plan) values ('report_avanzati', 'pro')`);
 ok((await as(p1, `select team_has_feature($1, 'report_avanzati') ok`, [team])).rows[0].ok === true, 'Fondatori: tutte le funzioni, anche quelle aggiunte dopo');
 ok(!!(await denied(outsider, `select admin_set_team_plan($1, 'gold')`, [team])), 'piano inesistente rifiutato');
-await db.query(`delete from premium_features`);
+await db.query(`delete from premium_features where feature <> 'stats'`);
 await as(outsider, `select admin_set_team_plan($1, 'free')`, [team]);
 
 // --- eliminazione utente (super admin) ---

@@ -21,7 +21,7 @@ export interface Team {
   /** compare nella vetrina pubblica */
   is_public: boolean;
   /** piano della squadra: Gratuito, Pro o Fondatori (gratis per sempre) */
-  plan: 'free' | 'pro' | 'founder';
+  plan: 'free' | 'base' | 'pro' | 'founder';
   colors: string[];
   logo_url: string | null;
   created_at: string;

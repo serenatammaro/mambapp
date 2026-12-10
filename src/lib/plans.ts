@@ -1,25 +1,31 @@
 // Piani delle squadre e controllo delle funzioni a pagamento (predisposizione).
-// Oggi nessuna funzione e' a pagamento: l'elenco "premium_features" nel database e' vuoto.
+// Piani: Gratuito < Base < Pro < Fondatori. Una funzione a pagamento indica il piano minimo.
+// Funzioni a pagamento oggi: 'stats' (statistiche presenze, da Base in su; migrazione 031).
 //
 // Per rendere a pagamento una funzione in futuro:
-//   1. nel database: insert into premium_features (feature, min_plan, description) values ('stats', 'pro', 'Statistiche');
+//   1. nel database: insert into premium_features (feature, min_plan, description) values ('nome', 'base' o 'pro', 'Descrizione');
 //   2. nell'app: const canUseStats = useFeature('stats');  e mostra/nascondi la funzione.
 // Le squadre con piano "Fondatori" (es. Mambas) hanno sempre tutto, gratis.
 import { useEffect, useState } from 'react';
 import { useTeam } from '@/hooks/useTeam';
 import { supabase } from './supabase';
 
-export type Plan = 'free' | 'pro' | 'founder';
+export type Plan = 'free' | 'base' | 'pro' | 'founder';
+
+/** Piani in ordine, dal gratuito ai Fondatori */
+export const PLANS: Plan[] = ['free', 'base', 'pro', 'founder'];
 
 export const PLAN_LABELS: Record<Plan, string> = {
   free: 'Gratuito',
+  base: 'Base',
   pro: 'Pro',
   founder: 'Fondatori',
 };
 
 export const PLAN_DESCRIPTIONS: Record<Plan, string> = {
-  free: 'Tutte le funzioni base, gratis.',
-  pro: 'Funzioni base più le funzioni avanzate (quando saranno disponibili).',
+  free: 'Le funzioni essenziali, gratis.',
+  base: 'Le funzioni essenziali più alcune funzioni extra, come le statistiche presenze.',
+  pro: 'Tutte le funzioni extra, comprese le più avanzate.',
   founder: 'Tutte le funzioni, comprese quelle future, gratis per sempre.',
 };
 
@@ -39,10 +45,11 @@ export function planAllows(plan: Plan | undefined, feature: string, premium: Pre
   if (plan === 'founder') return true;
   const minPlan = premium[feature];
   if (!minPlan) return true; // funzione gratuita per tutti
-  return plan === 'pro' && minPlan === 'pro';
+  return PLANS.indexOf(plan ?? 'free') >= PLANS.indexOf(minPlan);
 }
 
-/** La squadra corrente puo' usare questa funzione? (true finche' non si sa, per non far "lampeggiare" l'interfaccia) */
+/** La squadra corrente puo' usare questa funzione?
+ *  Finche' l'elenco non e' caricato: si' solo per i Fondatori (meglio comparire un attimo dopo che mostrarla a chi non l'ha) */
 export function useFeature(feature: string): boolean {
   const { current } = useTeam();
   const [premium, setPremium] = useState<PremiumMap | null>(null);
@@ -53,6 +60,6 @@ export function useFeature(feature: string): boolean {
       alive = false;
     };
   }, []);
-  if (!premium) return true;
+  if (!premium) return current?.team?.plan === 'founder';
   return planAllows(current?.team?.plan, feature, premium);
 }

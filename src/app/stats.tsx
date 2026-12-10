@@ -11,6 +11,7 @@ import { useCurrentTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
 import { OUTCOME_LABELS, STAT_ITEMS, StatKey, statusOf } from '@/lib/attendance';
 import { formatDate } from '@/lib/format';
+import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Attendance, TeamEvent } from '@/lib/types';
 
@@ -51,6 +52,7 @@ export default function StatsScreen() {
   const params = useLocalSearchParams<{ user?: string }>();
   const { team, membership, perms } = useCurrentTeam();
   const seeAll = perms.canManageTeam;
+  const hasStats = useFeature('stats');
   const [kind, setKind] = useState<Kind>('training');
   const [period, setPeriod] = useState<Period>('season');
   const today = startOfDay(new Date());
@@ -115,6 +117,15 @@ export default function StatsScreen() {
   const playerName = player ? (rows.find((r) => r.user_id === player)?.username ?? (player === membership.user_id ? 'Tu' : '')) : '';
   const ranking = [...rows].sort((a, b) => pct(b.present, b.convocations) - pct(a.present, a.convocations) || b.present - a.present);
   const kindWord = kind === 'training' ? 'allenamenti' : kind === 'match' ? 'partite' : 'eventi';
+
+  if (!hasStats) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Statistiche presenze' }} />
+        <Empty text="Le statistiche presenze sono incluse nei piani Base, Pro e Fondatori." icon="lock-closed-outline" />
+      </Screen>
+    );
+  }
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => { reload(); events.reload(); }}>

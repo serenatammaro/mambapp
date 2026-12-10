@@ -9,7 +9,7 @@ import { errorMessage, supabase } from '@/lib/supabase';
 import { roleLabels, SPORT_LABELS, squadSummaryText, Team, TeamMember } from '@/lib/types';
 import { Avatar } from './Avatar';
 import { TeamLogo } from './TeamLogo';
-import { PLAN_DESCRIPTIONS, PLAN_LABELS, Plan } from '@/lib/plans';
+import { Plan, PLAN_DESCRIPTIONS, PLAN_LABELS, PLANS } from '@/lib/plans';
 import { Badge, Button, Card, colors, confirmAction, Empty, Muted, Segmented, showMessage, styles } from './ui';
 
 export type AdminTeam = Team & { team_members: TeamMember[] };
@@ -61,7 +61,7 @@ export function AdminTeamsList({ teams, onChanged }: { teams: AdminTeam[]; onCha
               <View style={{ flex: 1 }}>
                 <View style={[styles.row, { gap: 6, flexWrap: 'wrap' }]}>
                   <Text style={styles.cardTitle}>{t.name}</Text>
-                  <Badge text={PLAN_LABELS[t.plan ?? 'free']} tone={t.plan === 'founder' ? 'success' : t.plan === 'pro' ? 'warning' : 'neutral'} />
+                  <Badge text={PLAN_LABELS[t.plan ?? 'free']} tone={t.plan === 'founder' ? 'success' : t.plan === 'pro' || t.plan === 'base' ? 'warning' : 'neutral'} />
                 </View>
                 <Muted style={{ fontSize: 12 }}>
                   {SPORT_LABELS[t.sport]} · {squadSummaryText(t.team_members)}{pending ? ` · ${pending} in attesa` : ''} · dal {formatDate(t.created_at)}
@@ -75,7 +75,7 @@ export function AdminTeamsList({ teams, onChanged }: { teams: AdminTeam[]; onCha
                 <Muted style={{ fontSize: 12 }}>Codice invito: {t.invite_code}</Muted>
                 <Muted style={{ fontSize: 12 }}>Piano</Muted>
                 <Segmented
-                  options={(['free', 'pro', 'founder'] as Plan[]).map((p) => ({ value: p, label: PLAN_LABELS[p] }))}
+                  options={PLANS.map((p) => ({ value: p, label: PLAN_LABELS[p] }))}
                   value={t.plan ?? 'free'}
                   onChange={(p) => changePlan(t, p)}
                 />
