@@ -1,15 +1,37 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Card, colors, confirmAction, Empty, Field, Loading, Muted, Screen, showMessage, styles } from '@/components/ui';
+import { useTheme } from '@/hooks/useTheme';
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { formatDateTime } from '@/lib/format';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Announcement } from '@/lib/types';
 
+type Period = 'all' | 'week' | 'month' | 'custom';
+
+/** minuscole e senza accenti, per cercare "perche" e trovare "perché" */
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const daysAgo = (n: number) => {
+  const d = startOfDay(new Date());
+  d.setDate(d.getDate() - n);
+  return d;
+};
+
 export default function BoardScreen() {
+  const theme = useTheme();
   const { team, membership, perms } = useCurrentTeam();
+  // filtri
+  const [showFilters, setShowFilters] = useState(false);
+  const [query, setQuery] = useState('');
+  const [author, setAuthor] = useState<string | null>(null);
+  const [period, setPeriod] = useState<Period>('all');
+  const [from, setFrom] = useState(() => daysAgo(30));
+  const [to, setTo] = useState(() => startOfDay(new Date()));
 
   const { data, loading, refreshing, reload } = useData(
     async () =>
@@ -19,20 +41,149 @@ export default function BoardScreen() {
           .select('*, profile:profiles(username)')
           .eq('team_id', team.id)
           .order('created_at', { ascending: false })
-          .limit(100),
+          .limit(500),
       ) as Announcement[],
     [team.id],
+  );
+
+  const all = data ?? [];
+  // autori presenti in bacheca, in ordine alfabetico
+  const authors = [...new Map(all.map((a) => [a.created_by ?? 'squadra', a.profile?.username ?? 'Squadra'])).entries()].sort((a, b) =>
+    a[1].localeCompare(b[1], 'it', { sensitivity: 'base' }),
+  );
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  const range: [Date, Date] | null =
+    period === 'week'
+      ? [daysAgo(7), new Date(8.64e15)]
+      : period === 'month'
+        ? [daysAgo(30), new Date(8.64e15)]
+        : period === 'custom'
+          ? [startOfDay(from), new Date(startOfDay(to).getTime() + 86400000)]
+          : null;
+  const visible = all.filter((a) => {
+    if (author && (a.created_by ?? 'squadra') !== author) return false;
+    if (range) {
+      const t = new Date(a.created_at);
+      if (t < range[0] || t >= range[1]) return false;
+    }
+    if (words.length) {
+      const text = plain(`${a.title} ${a.body} ${a.profile?.username ?? ''}`);
+      if (!words.every((w) => text.includes(w))) return false;
+    }
+    return true;
+  });
+  const activeFilters = (words.length ? 1 : 0) + (author ? 1 : 0) + (period !== 'all' ? 1 : 0);
+
+  function resetFilters() {
+    setQuery('');
+    setAuthor(null);
+    setPeriod('all');
+  }
+
+  const chip = (key: string, label: string, on: boolean, onPress: () => void) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      style={{
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderColor: theme.primary,
+        backgroundColor: on ? theme.primary : colors.card,
+      }}
+    >
+      <Text style={{ color: on ? theme.onPrimary : theme.primary, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
   );
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
       <Button title="Scrivi alla squadra" icon="create-outline" onPress={() => router.push('/announcement/new')} />
+
+      {/* ricerca sempre visibile, gli altri filtri a scomparsa */}
+      <View style={[styles.row, { gap: 8, marginTop: 4, marginBottom: 10 }]}>
+        <View style={[styles.input, styles.row, { flex: 1, paddingVertical: 0, marginBottom: 0 }]}>
+          <Ionicons name="search" size={18} color={colors.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Cerca nei messaggi"
+            placeholderTextColor={colors.muted}
+            style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8, color: colors.text, fontSize: 15 }}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          {query ? (
+            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color={colors.muted} />
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable
+          onPress={() => setShowFilters(!showFilters)}
+          accessibilityLabel="Filtri"
+          style={[
+            styles.row,
+            {
+              gap: 4,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 10,
+              borderWidth: 1.5,
+              borderColor: theme.primary,
+              backgroundColor: author || period !== 'all' ? theme.primary : colors.card,
+            },
+          ]}
+        >
+          <Ionicons name="options-outline" size={18} color={author || period !== 'all' ? theme.onPrimary : theme.primary} />
+          <Text style={{ color: author || period !== 'all' ? theme.onPrimary : theme.primary, fontWeight: '600' }}>Filtri</Text>
+        </Pressable>
+      </View>
+
+      {showFilters && (
+        <Card>
+          <Text style={[styles.label, { marginBottom: 6 }]}>Autore</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ flexGrow: 0, marginBottom: 12 }}>
+            {[chip('tutti', 'Tutti', author === null, () => setAuthor(null)), ...authors.map(([id, name]) => chip(id, name, author === id, () => setAuthor(id)))]}
+          </ScrollView>
+          <Text style={[styles.label, { marginBottom: 6 }]}>Periodo</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: period === 'custom' ? 10 : 0 }}>
+            {chip('all', 'Sempre', period === 'all', () => setPeriod('all'))}
+            {chip('week', 'Ultima settimana', period === 'week', () => setPeriod('week'))}
+            {chip('month', 'Ultimo mese', period === 'month', () => setPeriod('month'))}
+            {chip('custom', 'Scegli date', period === 'custom', () => setPeriod('custom'))}
+          </View>
+          {period === 'custom' && (
+            <View style={[styles.row, { gap: 10 }]}>
+              <View style={{ flex: 1 }}>
+                <DateTimeField label="Dal" value={from} onChange={setFrom} mode="date" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DateTimeField label="Al" value={to} onChange={setTo} mode="date" />
+              </View>
+            </View>
+          )}
+        </Card>
+      )}
+
+      {activeFilters > 0 && !loading && (
+        <View style={[styles.between, { marginBottom: 8 }]}>
+          <Muted>
+            {visible.length === 1 ? '1 messaggio trovato' : `${visible.length} messaggi trovati`}
+          </Muted>
+          <Button small title="Azzera filtri" variant="ghost" onPress={resetFilters} />
+        </View>
+      )}
+
       {loading ? (
         <Loading />
-      ) : !data?.length ? (
+      ) : !all.length ? (
         <Empty text="Nessuna comunicazione" icon="megaphone-outline" />
+      ) : !visible.length ? (
+        <Empty text="Nessun messaggio con questi filtri" icon="search-outline" />
       ) : (
-        data.map((a) => (
+        visible.map((a) => (
           <AnnouncementCard
             key={a.id}
             announcement={a}
