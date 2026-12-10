@@ -120,6 +120,17 @@ export default function HomeScreen() {
         ) : null}
       </Card>
 
+      <Card onPress={() => router.push('/stats')} style={{ marginTop: 12 }}>
+        <View style={[styles.row, { gap: 12 }]}>
+          <Ionicons name="stats-chart" size={24} color={theme.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>{perms.canManageTeam ? 'Statistiche presenze' : 'Le mie presenze'}</Text>
+            <Muted>Allenamenti e partite, con grafico e filtri</Muted>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </View>
+      </Card>
+
       <SectionTitle>Prossimi impegni</SectionTitle>
       {data?.events.length ? (
         data.events.map((e) => <EventCard key={e.id} event={e} myResponse={data.responses[e.id]} />)

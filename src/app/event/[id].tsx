@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { AttendanceOutcomeModal } from '@/components/AttendanceOutcomeModal';
 import { eventTone, RESPONSE_LABELS } from '@/components/EventCard';
 import {
   Badge,
@@ -21,8 +22,9 @@ import {
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { formatEventWhen } from '@/lib/format';
+import { canSetOutcome, OUTCOME_LABELS } from '@/lib/attendance';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Attendance, AttendanceResponse, eventTypesLabel, TeamEvent, TeamMember } from '@/lib/types';
+import { Attendance, AttendanceOutcome, AttendanceResponse, eventTypesLabel, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 
 export default function EventDetailScreen() {
@@ -34,6 +36,9 @@ export default function EventDetailScreen() {
   const [savingNote, setSavingNote] = useState(false);
   // risposta in corso di salvataggio (per la rotellina sul tasto giusto)
   const [saving, setSaving] = useState<AttendanceResponse | null>(null);
+  // convocazione di cui mister/admin stanno correggendo la presenza
+  const [editing, setEditing] = useState<Attendance | null>(null);
+  const [savingOutcome, setSavingOutcome] = useState(false);
 
   const { data, loading, refreshing, reload } = useData(async () => {
     const [event, attendance, members] = await Promise.all([
@@ -58,6 +63,24 @@ export default function EventDetailScreen() {
   const isPast = new Date(event.starts_at) < new Date();
   const notConvoked = members.filter((m) => !attendance.some((a) => a.user_id === m.user_id));
   const count = (r: AttendanceResponse) => attendance.filter((a) => a.response === r).length;
+  const corrected = attendance.filter((a) => a.outcome).length;
+  const canCorrect = perms.canManageTeam && canSetOutcome(event.starts_at);
+  const nameOf = (uid: string | null | undefined) => members.find((m) => m.user_id === uid)?.profile?.username ?? 'mister/admin';
+
+  async function saveOutcome(outcome: AttendanceOutcome | null, outcomeNote: string) {
+    if (!editing) return;
+    setSavingOutcome(true);
+    const { error } = await supabase.rpc('set_attendance_outcome', {
+      p_event: id,
+      p_user: editing.user_id,
+      p_outcome: outcome,
+      p_note: outcomeNote.trim() || null,
+    });
+    setSavingOutcome(false);
+    if (error) return showMessage('Errore', errorMessage(error));
+    setEditing(null);
+    reload();
+  }
 
   async function respond(response: AttendanceResponse) {
     setSaving(response);
@@ -141,8 +164,13 @@ export default function EventDetailScreen() {
         <Card style={{ backgroundColor: theme.primaryLight }}>
           <View style={styles.between}>
             <Text style={styles.cardTitle}>Sei tra i convocati</Text>
-            <Badge text={RESPONSE_LABELS[mine.response].text} tone={RESPONSE_LABELS[mine.response].tone} />
+            {mine.outcome ? (
+              <Badge text={OUTCOME_LABELS[mine.outcome].text} tone={OUTCOME_LABELS[mine.outcome].tone} />
+            ) : (
+              <Badge text={RESPONSE_LABELS[mine.response].text} tone={RESPONSE_LABELS[mine.response].tone} />
+            )}
           </View>
+          {mine.outcome ? <OutcomeLine a={mine} by={nameOf(mine.outcome_by)} /> : null}
           {!isPast && (
             <>
               <View style={{ height: 10 }} />
@@ -192,17 +220,28 @@ export default function EventDetailScreen() {
       <SectionTitle>
         Convocati: {count('yes')} presenti · {count('no')} assenti · {count('pending')} da confermare
       </SectionTitle>
+      {canCorrect && attendance.length > 0 && (
+        <Muted style={{ marginTop: -4, marginBottom: 8 }}>
+          {corrected ? `Presenze corrette: ${corrected}. ` : ''}Tocca «Presenza» per segnare chi non si è presentato o si è ritirato all’ultimo.
+        </Muted>
+      )}
       {attendance.length === 0 && <Empty text="Nessun convocato" />}
       {attendance.map((a) => (
         <Card key={a.user_id} style={{ paddingVertical: 10 }}>
           <View style={styles.between}>
             <Text style={[styles.cardTitle, { flex: 1, marginRight: 8 }]}>{a.profile?.username}</Text>
-            <Badge text={RESPONSE_LABELS[a.response].text} tone={RESPONSE_LABELS[a.response].tone} />
+            {a.outcome ? (
+              <Badge text={OUTCOME_LABELS[a.outcome].text} tone={OUTCOME_LABELS[a.outcome].tone} />
+            ) : (
+              <Badge text={RESPONSE_LABELS[a.response].text} tone={RESPONSE_LABELS[a.response].tone} />
+            )}
           </View>
           {a.note ? <Muted style={{ marginTop: 4 }}>“{a.note}”</Muted> : null}
-          {perms.canConvoke && (
-            <View style={{ alignItems: 'flex-end', marginTop: 6 }}>
-              <Button small title="Rimuovi" variant="ghost" onPress={() => removeConvocation(a)} />
+          {a.outcome ? <OutcomeLine a={a} by={nameOf(a.outcome_by)} /> : null}
+          {(perms.canConvoke || canCorrect) && (
+            <View style={[styles.row, { justifyContent: 'flex-end', gap: 6, marginTop: 6 }]}>
+              {canCorrect && <Button small title="Presenza" icon="clipboard-outline" variant="secondary" onPress={() => setEditing(a)} />}
+              {perms.canConvoke && <Button small title="Rimuovi" variant="ghost" onPress={() => removeConvocation(a)} />}
             </View>
           )}
         </Card>
@@ -231,11 +270,27 @@ export default function EventDetailScreen() {
       )}
 
       {perms.canManageTeam && <Button title="Elimina evento" icon="trash-outline" variant="danger" onPress={deleteEvent} />}
+      <AttendanceOutcomeModal attendance={editing} saving={savingOutcome} onClose={() => setEditing(null)} onSave={saveOutcome} />
     </Screen>
   );
 }
 
 const YES_COLOR = '#2E7D32';
+
+const RESPONSE_TEXT = { yes: 'ci sono', no: 'non ci sono', pending: 'nessuna risposta' } as const;
+
+/** "Segnato da Marco · aveva risposto: ci sono" + nota della correzione */
+function OutcomeLine({ a, by }: { a: Attendance; by: string }) {
+  return (
+    <View style={[styles.row, { gap: 6, marginTop: 6, alignItems: 'flex-start' }]}>
+      <Ionicons name="create-outline" size={14} color={colors.muted} style={{ marginTop: 2 }} />
+      <Muted style={{ flex: 1, fontSize: 13 }}>
+        Segnato da {by} · aveva risposto: {RESPONSE_TEXT[a.response]}
+        {a.outcome_note ? `\n“${a.outcome_note}”` : ''}
+      </Muted>
+    </View>
+  );
+}
 
 /** Tasto di risposta alla convocazione: pieno e con la spunta quando e' la risposta data */
 function ChoiceButton({

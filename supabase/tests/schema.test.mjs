@@ -214,6 +214,43 @@ ok((await db.query(`select count(*)::int c from event_attendance`)).rows[0].c ==
 await as(admin, `delete from events where id=$1`, [evAdmin]);
 ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin])).rows[0].c === 0, "l'admin elimina eventi");
 
+// --- presenza effettiva e statistiche ---
+{
+  const past = async (types, days) => (await as(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,$2,'Passato',now()-make_interval(days=>$3),$4) returning id`, [team, types, days, mister])).rows[0].id;
+  const t1 = await past('{training}', 3), t2 = await past('{training}', 10), m1 = await past('{match}', 5);
+  for (const e of [t1, t2, m1]) await as(mister, `insert into event_attendance (event_id,user_id) values ($1,$2),($1,$3)`, [e, p1, p2]);
+  await db.query(`update event_attendance set response='yes' where event_id = any($1)`, [[t1, t2, m1]]);
+  await db.query(`update event_attendance set response='no' where event_id=$1 and user_id=$2`, [t2, p2]);
+  ok(!!(await denied(p1, `update event_attendance set response='no' where event_id=$1 and user_id=$2`, [t1, p1])), 'a evento iniziato il giocatore non cambia risposta');
+  ok(!!(await denied(p1, `update event_attendance set outcome='present' where event_id=$1 and user_id=$2`, [t1, p1])), 'il giocatore non si corregge la presenza');
+  ok(!!(await denied(p1, `select set_attendance_outcome($1,$2,'absent')`, [t1, p2])), 'il giocatore non corregge le presenze altrui');
+  ok(!!(await denied(esattore, `select set_attendance_outcome($1,$2,'absent')`, [t1, p1])), "l'esattore non corregge le presenze");
+  await as(admin, `select set_attendance_outcome($1,$2,'absent','avvisato all''ultimo')`, [t1, p1]);
+  const o = (await db.query(`select outcome, outcome_note, outcome_by from event_attendance where event_id=$1 and user_id=$2`, [t1, p1])).rows[0];
+  ok(o.outcome === 'absent' && o.outcome_note === "avvisato all'ultimo" && o.outcome_by === admin, "l'admin segna assente con nota (si vede chi)");
+  ok((await count(p1, `select count(*)::int c from notifications where title='Presenza aggiornata' and body like '%avvisato%'`)) === 1, 'il giocatore riceve la notifica');
+  await as(mister, `select set_attendance_outcome($1,$2,'withdrew','pacco')`, [m1, p2]);
+  const fut = (await as(mister, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{training}','Futuro',now()+interval '3 days',$2) returning id`, [team, mister])).rows[0].id;
+  await as(mister, `insert into event_attendance (event_id,user_id) values ($1,$2)`, [fut, p1]);
+  ok(!!(await denied(mister, `select set_attendance_outcome($1,$2,'absent')`, [fut, p1])), 'non si segna la presenza di un evento tra 3 giorni');
+  await db.query(`delete from events where id=$1`, [fut]);
+  ok(!!(await denied(mister, `select set_attendance_outcome($1,$2,'boh')`, [t1, p1])), 'valore non valido rifiutato');
+  const stats = async (u, types) => (await as(u, `select * from attendance_stats($1,$2)`, [team, types])).rows;
+  const tr = await stats(mister, ['training']);
+  const s1 = tr.find((x) => x.user_id === p1), s2 = tr.find((x) => x.user_id === p2);
+  ok(s1.convocations === 2 && s1.present === 1 && s1.absent === 1, 'statistiche allenamenti: presente 1, assente segnato 1');
+  ok(s2.present === 1 && s2.declined === 1, 'statistiche: "non ci sono" conta come non disponibile');
+  const mt = await stats(mister, ['match', 'friendly']);
+  ok(mt.find((x) => x.user_id === p2).withdrew === 1 && mt.find((x) => x.user_id === p1).present === 1, 'statistiche partite: ritiro all’ultimo');
+  const mine = await stats(p1, null);
+  ok(mine.length === 1 && mine[0].user_id === p1 && mine[0].convocations === 3, 'il giocatore vede solo le proprie statistiche');
+  ok(!!(await denied(outsider, `select * from attendance_stats($1)`, [team])), 'gli esterni non vedono le statistiche');
+  await as(mister, `select set_attendance_outcome($1,$2,null)`, [t1, p1]);
+  ok((await stats(mister, ['training'])).find((x) => x.user_id === p1).present === 2, 'correzione annullata: torna la risposta del giocatore');
+  await db.query(`delete from notifications where title='Presenza aggiornata'`);
+  await db.query(`delete from events where id = any($1)`, [[t1, t2, m1]]);
+}
+
 // --- scadenze multe e promemoria automatici ---
 const newFine = (u, extra = '', vals = '') =>
   as(esattore, `insert into fines (team_id,user_id,reason,amount,created_by${extra}) values ($1,$2,'Ritardo',5,$3${vals}) returning id, fine_date, due_date`, [team, u, esattore]);

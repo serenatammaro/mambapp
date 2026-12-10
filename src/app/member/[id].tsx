@@ -60,6 +60,15 @@ export default function MemberScreen() {
         <Muted>{m.position ? POSITION_LABELS[m.position] : 'Ruolo non indicato'}</Muted>
       </Card>
 
+      {(perms.canManageTeam || isMe) && (
+        <Button
+          title={isMe ? 'Le mie presenze' : 'Statistiche presenze'}
+          icon="stats-chart-outline"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/stats', params: { user: id } })}
+        />
+      )}
+
       <SectionTitle>Multe</SectionTitle>
       <Card>
         <View style={styles.between}>

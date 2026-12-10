@@ -130,8 +130,17 @@ export interface Attendance {
   response: AttendanceResponse;
   note: string | null;
   responded_at: string | null;
+  /** presenza effettiva corretta da mister/admin (null = vale la risposta) */
+  outcome?: AttendanceOutcome | null;
+  outcome_note?: string | null;
+  /** chi ha corretto la presenza */
+  outcome_by?: string | null;
+  outcome_at?: string | null;
   profile?: Pick<Profile, 'username'>;
 }
+
+/** Presenza effettiva: presente, assente, ritiro all'ultimo */
+export type AttendanceOutcome = 'present' | 'absent' | 'withdrew';
 
 export interface Announcement {
   id: string;
