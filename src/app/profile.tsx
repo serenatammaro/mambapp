@@ -160,6 +160,7 @@ export default function ProfileScreen() {
       <SectionTitle>Account</SectionTitle>
       <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
       <Button title="Salva username" variant="secondary" onPress={saveUsername} />
+      <Button title="Cambia email" icon="mail-outline" variant="secondary" onPress={() => router.push('/account-email')} />
       {Platform.OS !== 'web' && <Button title="Verifica notifiche push" icon="notifications-outline" variant="secondary" onPress={testPush} />}
       {profile?.is_super_admin && <Button title="Pannello Super Admin" icon="shield-outline" variant="secondary" onPress={() => router.push('/superadmin')} />}
       <Button title="Esci" icon="log-out-outline" variant="danger" onPress={logout} />
