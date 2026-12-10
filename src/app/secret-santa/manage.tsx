@@ -25,6 +25,9 @@ import { TeamMember } from '@/lib/types';
 
 type Member = Pick<TeamMember, 'user_id' | 'is_admin' | 'is_mister'> & { profile?: { username: string } };
 
+// torna indietro; se si e' arrivati qui direttamente (link, ricarica sul web) apre la pagina del Secret Santa
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/secret-santa'));
+
 export default function SantaManageScreen() {
   const { team, membership } = useCurrentTeam();
   const userId = membership.user_id;
@@ -208,7 +211,7 @@ export default function SantaManageScreen() {
       'Sarà lei/lui a gestire il Secret Santa e vedere gli abbinamenti; tu non potrai più gestirlo.',
       'Passa il ruolo',
     );
-    if (yes && (await run('babbo', 'santa_set_babbo', { p_santa: santa.id, p_user: m.user_id }))) router.back();
+    if (yes && (await run('babbo', 'santa_set_babbo', { p_santa: santa.id, p_user: m.user_id }))) goBack();
   }
 
   async function cancelSanta() {
@@ -217,7 +220,7 @@ export default function SantaManageScreen() {
       'Verranno cancellati partecipanti, liste dei desideri e abbinamenti di quest’anno. Non si può tornare indietro.',
       'Annulla Secret Santa',
     );
-    if (yes && (await run('delete', 'santa_delete', { p_santa: santa.id }))) router.back();
+    if (yes && (await run('delete', 'santa_delete', { p_santa: santa.id }))) goBack();
   }
 
   const visibleAssignments = assignments

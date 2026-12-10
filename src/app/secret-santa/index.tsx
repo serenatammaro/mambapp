@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { SantaHero } from '@/components/SantaParts';
 import { Snowfall } from '@/components/Snowfall';
 import { Button, Card, colors, confirmAction, Empty, Field, Loading, Muted, Screen, SectionTitle, showMessage, styles } from '@/components/ui';
@@ -26,6 +26,8 @@ export default function SecretSantaScreen() {
   const [revealed, setRevealed] = useState(false);
   const [wish, setWish] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // partecipante di cui si sta guardando la lista dei desideri
+  const [viewing, setViewing] = useState<SantaParticipant | null>(null);
 
   const { data, loading, refreshing, reload } = useData(async () => {
     const santa = unwrap(await supabase.from('secret_santas').select('*').eq('team_id', team.id).maybeSingle()) as SecretSanta | null;
@@ -122,6 +124,7 @@ export default function SecretSantaScreen() {
   const receiverWish = receiver ? data?.wishes.find((w) => w.participant_id === receiver.id)?.wishlist : undefined;
   const myWish = me ? (data?.wishes.find((w) => w.participant_id === me.id)?.wishlist ?? '') : '';
   const wishText = wish ?? myWish;
+  const wishOf = (id: string) => data?.wishes.find((w) => w.participant_id === id)?.wishlist;
 
   async function saveWish() {
     if (!me) return;
@@ -130,7 +133,7 @@ export default function SecretSantaScreen() {
     setBusy(false);
     if (err) return showMessage('Errore', err);
     setWish(null);
-    showMessage('Lista salvata', 'La vedrà solo chi ti fa il regalo (e Babbo Natale).');
+    showMessage('Lista salvata', 'La vedranno gli altri partecipanti.');
     reload();
   }
 
@@ -188,19 +191,30 @@ export default function SecretSantaScreen() {
             <View style={{ flexDirection: 'row' }}>
               {[participants.slice(0, Math.ceil(participants.length / 2)), participants.slice(Math.ceil(participants.length / 2))].map((col, c) => (
                 <View key={c} style={{ flex: 1, paddingRight: c === 0 ? 8 : 0 }}>
-                  {col.map((p) => (
-                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 }}>
-                      <Ionicons name="gift-outline" size={16} color={SANTA_COLORS.red} />
-                      <Text style={{ color: colors.text, flexShrink: 1 }} numberOfLines={1}>
-                        {p.display_name}
-                      </Text>
-                    </View>
-                  ))}
+                  {col.map((p) => {
+                    const hasWish = !!wishOf(p.id);
+                    return (
+                      <Pressable
+                        key={p.id}
+                        onPress={() => setViewing(p)}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}
+                      >
+                        {/* regalo pieno = ha scritto la lista dei desideri */}
+                        <Ionicons name={hasWish ? 'gift' : 'gift-outline'} size={16} color={SANTA_COLORS.red} />
+                        <Text style={{ color: colors.text, flexShrink: 1 }} numberOfLines={1}>
+                          {p.display_name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               ))}
             </View>
           ) : (
             <Muted>Nessuno</Muted>
+          )}
+          {participants.length > 0 && (
+            <Muted style={{ marginTop: 6, fontSize: 12 }}>Tocca un nome per vedere la sua lista dei desideri.</Muted>
           )}
         </Card>
 
@@ -208,7 +222,7 @@ export default function SecretSantaScreen() {
           <>
             <SectionTitle>La mia lista dei desideri</SectionTitle>
             <Field
-              label="Idee regalo (la vede solo chi ti fa il regalo)"
+              label="Idee regalo (le vedono gli altri partecipanti)"
               value={wishText}
               onChangeText={setWish}
               multiline
@@ -225,6 +239,27 @@ export default function SecretSantaScreen() {
         )}
       </Screen>
       <Snowfall />
+      <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
+        <Pressable
+          onPress={() => setViewing(null)}
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 }}
+        >
+          {/* il tocco dentro la scheda non la chiude */}
+          <Pressable onPress={() => {}} style={[styles.card, { padding: 20, maxWidth: 480, width: '100%', alignSelf: 'center' }]}>
+            <View style={[styles.row, { gap: 8 }]}>
+              <Ionicons name="gift" size={22} color={SANTA_COLORS.red} />
+              <Text style={[styles.cardTitle, { fontSize: 18, flex: 1 }]} numberOfLines={2}>
+                {viewing?.display_name}
+              </Text>
+            </View>
+            <Text style={[styles.label, { marginTop: 14, marginBottom: 4 }]}>Lista dei desideri</Text>
+            <Text selectable style={{ color: viewing && wishOf(viewing.id) ? colors.text : colors.muted, lineHeight: 21 }}>
+              {(viewing && wishOf(viewing.id)) || 'Non ha ancora scritto niente.'}
+            </Text>
+            <Button title="Chiudi" variant="secondary" onPress={() => setViewing(null)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

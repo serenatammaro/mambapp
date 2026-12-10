@@ -31,6 +31,7 @@ export default function EventDetailScreen() {
   const { team, membership, perms } = useCurrentTeam();
   const userId = membership.user_id;
   const [note, setNote] = useState<string | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
   // risposta in corso di salvataggio (per la rotellina sul tasto giusto)
   const [saving, setSaving] = useState<AttendanceResponse | null>(null);
 
@@ -71,6 +72,24 @@ export default function EventDetailScreen() {
     }
     await reload();
     setSaving(null);
+    setNote(null);
+  }
+
+  // salva solo la nota, lasciando com'e' la risposta
+  async function saveNote() {
+    setSavingNote(true);
+    const { error } = await supabase
+      .from('event_attendance')
+      .update({ note: (note ?? '').trim() || null })
+      .eq('event_id', id)
+      .eq('user_id', userId);
+    if (error) {
+      setSavingNote(false);
+      return showMessage('Errore', errorMessage(error));
+    }
+    await reload();
+    setSavingNote(false);
+    setNote(null);
   }
 
   async function convoke(userIds: string[]) {
@@ -133,6 +152,11 @@ export default function EventDetailScreen() {
                 onChangeText={setNote}
                 placeholder="es. arrivo 10 minuti in ritardo"
               />
+              {note !== null && (note.trim() || null) !== (mine.note ?? null) && (
+                <View style={{ marginTop: -4, marginBottom: 10 }}>
+                  <Button small title="Salva nota" icon="checkmark" variant="secondary" onPress={saveNote} loading={savingNote} />
+                </View>
+              )}
               <View style={[styles.row, { gap: 10 }]}>
                 <ChoiceButton
                   title="Ci sono"

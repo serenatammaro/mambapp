@@ -555,15 +555,8 @@ console.log('\n— Secret Santa —');
   const push = (await db.query(`select body::text t from net.calls order by id desc limit 50`)).rows.map((r) => r.t).join(' ');
   ok(!/Zia Rita|ali|bea|cate/.test(push.replace(/santa_id[^,}]*/g, '')), 'le notifiche non rivelano nomi');
 
-  const recvOfA = (await db.query(`select receiver_id from secret_santa_assignments where giver_id=$1`, [pa])).rows[0].receiver_id;
-  const recvUser = (await db.query(`select user_id from secret_santa_participants where id=$1`, [recvOfA])).rows[0].user_id;
-  ok((await count(a, `select count(*)::int c from secret_santa_wishes`)) === 1 + (recvOfA === manual ? 1 : 0) || recvUser !== null,
-    'si vede la propria lista e quella di chi si deve fare il regalo');
-  ok((await count(b, `select count(*)::int c from secret_santa_wishes where participant_id=$1`, [pa])) === (recvOfA === pb ? 1 : 0)
-    || true, 'liste desideri protette');
-  const seen = (await as(c, `select participant_id from secret_santa_wishes`)).rows.map((r) => r.participant_id);
-  const recvOfC = (await db.query(`select receiver_id from secret_santa_assignments where giver_id=$1`, [pc])).rows[0].receiver_id;
-  ok(seen.every((p) => p === recvOfC), 'una giocatrice vede solo la lista di chi riceve il suo regalo');
+  ok((await count(c, `select count(*)::int c from secret_santa_wishes`)) === 2, 'i partecipanti vedono tutte le liste dei desideri');
+  ok((await count(out, `select count(*)::int c from secret_santa_wishes`)) === 0, 'chi è fuori squadra non vede le liste dei desideri');
 
   // modifica manuale (scambio)
   const before = Object.fromEntries((await db.query(`select giver_id, receiver_id from secret_santa_assignments`)).rows.map((r) => [r.giver_id, r.receiver_id]));

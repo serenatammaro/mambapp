@@ -3,7 +3,7 @@
 --   * un Secret Santa per squadra e per stagione, organizzato da "Babbo Natale"
 --     (all'inizio l'admin che lo crea; il ruolo si puo' passare a un admin o mister)
 --   * partecipanti: membri della squadra + persone aggiunte a mano (solo nome)
---   * extra: budget, data dello scambio, note, lista dei desideri, esclusioni
+--   * extra: budget, data dello scambio, note, lista dei desideri (visibile ai partecipanti), esclusioni
 --   * chi ha l'app riceve una notifica quando entra (invito a scrivere i desideri)
 --   * sorteggio sul server: un unico giro (nessuno pesca se stesso, niente
 --     coppie "A regala a B e B regala ad A"), evita gli abbinamenti dell'anno prima
@@ -135,21 +135,12 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
+-- le liste dei desideri le vedono tutti i membri della squadra che vedono il Secret Santa
 create or replace function public.santa_can_see_wish(p_participant uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from secret_santa_participants p
     where p.id = p_participant and public.santa_visible(p.santa_id)
-      and (
-        p.user_id = auth.uid()
-        or public.santa_is_babbo(p.santa_id)
-        -- chi deve fare il regalo a questa persona
-        or exists (
-          select 1 from secret_santa_assignments a
-          join secret_santa_participants g on g.id = a.giver_id
-          where a.receiver_id = p.id and g.user_id = auth.uid()
-        )
-      )
   );
 $$;
 
@@ -254,7 +245,7 @@ begin
   from team_members tm join profiles pr on pr.id = tm.user_id
   where tm.team_id = p_team and tm.status = 'active';
   insert into notifications (user_id, team_id, type, title, body, data)
-  select p.user_id, p_team, 'santa', 'Secret Santa', 'Partecipi al Secret Santa della squadra! Se vuoi, scrivi la tua lista dei desideri: la vedrà solo chi ti fa il regalo.', jsonb_build_object('santa_id', v_id)
+  select p.user_id, p_team, 'santa', 'Secret Santa', 'Partecipi al Secret Santa della squadra! Se vuoi, scrivi la tua lista dei desideri: la vedranno gli altri partecipanti.', jsonb_build_object('santa_id', v_id)
   from secret_santa_participants p where p.santa_id = v_id and p.user_id <> auth.uid();
   return v_id;
 end;
@@ -296,7 +287,7 @@ begin
   end;
   perform public.santa_reset_draw(p_santa);
   if p_user is not null and p_user <> auth.uid() then
-    perform public.santa_notify(v_id, 'Secret Santa', 'Partecipi al Secret Santa della squadra! Se vuoi, scrivi la tua lista dei desideri: la vedrà solo chi ti fa il regalo.');
+    perform public.santa_notify(v_id, 'Secret Santa', 'Partecipi al Secret Santa della squadra! Se vuoi, scrivi la tua lista dei desideri: la vedranno gli altri partecipanti.');
   end if;
   return v_id;
 end;
@@ -334,7 +325,7 @@ begin
     perform public.santa_notify(p_participant, 'Secret Santa',
       'Partecipi al Secret Santa e il tuo abbinamento è pronto: apri MambApp per scoprire a chi fai il regalo e scrivere la tua lista dei desideri.');
   elsif p_user <> auth.uid() then
-    perform public.santa_notify(p_participant, 'Secret Santa', 'Partecipi al Secret Santa della squadra! Se vuoi, scrivi la tua lista dei desideri: la vedrà solo chi ti fa il regalo.');
+    perform public.santa_notify(p_participant, 'Secret Santa', 'Partecipi al Secret Santa della squadra! Se vuoi, scrivi la tua lista dei desideri: la vedranno gli altri partecipanti.');
   end if;
 end;
 $$;

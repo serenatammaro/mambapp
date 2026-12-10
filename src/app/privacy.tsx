@@ -48,8 +48,8 @@ export default function PrivacyScreen() {
         pubblica.
       </P>
       <P>
-        Nel Secret Santa ognuno vede solo a chi fa il regalo e la lista dei desideri di quella persona; chi organizza
-        (Babbo Natale) vede tutti gli abbinamenti.
+        Nel Secret Santa ognuno vede solo a chi fa il regalo; le liste dei desideri le vedono i membri della squadra.
+        Chi organizza (Babbo Natale) vede tutti gli abbinamenti.
       </P>
       <P>
         L’amministratore tecnico di MambApp può accedere ai dati solo per assistenza, sicurezza e gestione del servizio.
