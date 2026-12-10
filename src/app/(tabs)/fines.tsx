@@ -19,7 +19,7 @@ import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { formatDate, formatEuro, isFineOverdue } from '@/lib/format';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Fine, FineCredit } from '@/lib/types';
+import { Fine, FineCredit, FinePaymentClaim } from '@/lib/types';
 import { CreditCard } from '@/components/FineCredit';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -51,11 +51,27 @@ export default function FinesScreen() {
         .order('created_at', { ascending: false }),
       supabase.rpc('fine_credits', { p_team: team.id }),
     ]);
+    // pagamenti "Ho pagato" in attesa: i miei, o di tutti per l'esattore (se la migrazione 029 manca, nessuno)
+    const { data: claims } = await supabase
+      .from('fine_payment_claims')
+      .select('*, profile:profiles!fine_payment_claims_user_id_fkey(username)')
+      .eq('team_id', team.id)
+      .eq('status', 'pending')
+      .order('created_at');
     // se la migrazione degli anticipi non c'e' ancora, si va avanti senza crediti
-    return { fines: unwrap(fines) as Fine[], credits: ((credits.data as FineCredit[] | null) ?? []) };
+    return {
+      fines: unwrap(fines) as Fine[],
+      credits: (credits.data as FineCredit[] | null) ?? [],
+      claims: (claims as FinePaymentClaim[] | null) ?? [],
+    };
   }, [team.id]);
 
   const list = data?.fines ?? [];
+  const claims = data?.claims ?? [];
+  const myClaims = claims.filter((c) => c.user_id === membership.user_id);
+  const toConfirm = perms.canManageFines ? claims : [];
+  const myDue = sumDue(list.filter((f) => f.user_id === membership.user_id));
+  const myPending = myClaims.reduce((s, c) => s + Number(c.amount), 0);
   const credits = data?.credits ?? [];
   const creditOf = (userId: string | null) => credits.find((c) => c.user_id === userId);
   const myCredit = creditOf(membership.user_id);
@@ -80,6 +96,21 @@ export default function FinesScreen() {
       .from('fines')
       .update({ paid: !f.paid, paid_at: f.paid ? null : new Date().toISOString() })
       .eq('id', f.id);
+    if (error) return showMessage('Errore', errorMessage(error));
+    reload();
+  }
+
+  async function resolveClaim(c: FinePaymentClaim, accept: boolean) {
+    const who = c.profile?.username ?? 'questa persona';
+    const ok = await confirmAction(
+      accept ? 'Confermi di aver ricevuto i soldi?' : 'Pagamento non ricevuto?',
+      accept
+        ? `${formatEuro(c.amount)} da ${who} (${c.method}). Le sue multe da pagare si segnano pagate; quello che avanza resta come anticipo.`
+        : `${formatEuro(c.amount)} da ${who} (${c.method}). Le multe restano da pagare e ${who} riceve una notifica.`,
+      accept ? 'Conferma' : 'Non ricevuto',
+    );
+    if (!ok) return;
+    const { error } = await supabase.rpc('fine_resolve_claim', { p_claim: c.id, p_accept: accept });
     if (error) return showMessage('Errore', errorMessage(error));
     reload();
   }
@@ -119,7 +150,44 @@ export default function FinesScreen() {
         </View>
       )}
       {perms.canManageFines && (
-        <Button title="Anticipo multe" icon="wallet-outline" variant="secondary" onPress={() => router.push('/fine/advance')} />
+        <View style={[styles.row, { gap: 10 }]}>
+          <View style={{ flex: 1 }}>
+            <Button title="Anticipo" icon="wallet-outline" variant="secondary" onPress={() => router.push('/fine/advance')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Pagamenti" icon="card-outline" variant="secondary" onPress={() => router.push('/fine/payment-settings')} />
+          </View>
+        </View>
+      )}
+      {!loading && (myDue > myPending || myClaims.length > 0) && (
+        <Button
+          title={myDue > myPending ? `Paga le tue multe (${formatEuro(myDue - myPending)})` : 'Pagamento in attesa di conferma'}
+          icon="card-outline"
+          variant={myDue > myPending ? 'primary' : 'ghost'}
+          onPress={() => router.push('/fine/pay')}
+        />
+      )}
+      {!loading && toConfirm.length > 0 && (
+        <Card style={{ borderColor: colors.danger, borderWidth: 1.5 }}>
+          <Text style={[styles.cardTitle, { marginBottom: 6 }]}>
+            {toConfirm.length === 1 ? '1 pagamento da confermare' : `${toConfirm.length} pagamenti da confermare`}
+          </Text>
+          {toConfirm.map((c) => (
+            <View key={c.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: colors.border }}>
+              <Text style={{ color: colors.text, fontWeight: '600' }}>
+                {c.profile?.username ?? 'Ex membro'} · {formatEuro(c.amount)} · {c.method}
+              </Text>
+              <Muted style={{ fontSize: 12 }}>
+                {`pagato il ${formatDate(c.paid_on ?? c.created_at)}`}
+                {c.note ? ` · ${c.note}` : ''}
+              </Muted>
+              <View style={[styles.row, { gap: 8, marginTop: 6 }]}>
+                <Button small title="Conferma" icon="checkmark" onPress={() => resolveClaim(c, true)} />
+                <Button small title="Non ricevuto" variant="ghost" onPress={() => resolveClaim(c, false)} />
+              </View>
+            </View>
+          ))}
+        </Card>
       )}
       {!perms.canManageFines && (
         <Button title="Vedi tariffario" icon="list" variant="ghost" onPress={() => router.push('/fine/rules')} />

@@ -71,6 +71,32 @@ export interface Fine {
 }
 
 /** Credito di anticipo di una persona (risultato di fine_credits) */
+/** Dati per pagare le multe all'esattore (uno per squadra) */
+export interface FinePaymentInfo {
+  team_id: string;
+  paypal_me: string | null;
+  revolut_me: string | null;
+  iban: string | null;
+  iban_holder: string | null;
+  other_url: string | null;
+  other_label: string | null;
+}
+
+/** "Ho pagato": pagamento dichiarato, da confermare dall'esattore */
+export interface FinePaymentClaim {
+  id: string;
+  team_id: string;
+  user_id: string;
+  amount: number;
+  method: string;
+  note: string | null;
+  status: 'pending' | 'confirmed' | 'rejected';
+  /** quando dice di aver pagato */
+  paid_on?: string | null;
+  created_at: string;
+  profile?: { username: string } | null;
+}
+
 export interface FineCredit {
   user_id: string;
   username: string;

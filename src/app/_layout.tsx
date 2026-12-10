@@ -74,6 +74,8 @@ function RootNavigator() {
         <Stack.Screen name="fine/new" options={{ title: 'Nuova multa', presentation: 'modal' }} />
         <Stack.Screen name="fine/rules" options={{ title: 'Tariffario multe' }} />
         <Stack.Screen name="fine/advance" options={{ title: 'Anticipo multe', presentation: 'modal' }} />
+        <Stack.Screen name="fine/pay" options={{ title: 'Paga le multe', presentation: 'modal' }} />
+        <Stack.Screen name="fine/payment-settings" options={{ title: 'Dati per i pagamenti', presentation: 'modal' }} />
         <Stack.Screen name="announcement/new" options={{ title: 'Scrivi alla squadra', presentation: 'modal' }} />
         <Stack.Screen name="member/[id]" options={{ title: 'Giocatore' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifiche' }} />

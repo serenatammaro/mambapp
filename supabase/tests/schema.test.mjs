@@ -274,6 +274,45 @@ await db.query(`delete from fines where id = any($1)`, [[fDefault.id, fSoon.id, 
   await db.query(`delete from fine_advances where user_id=$1`, [p2]);
 }
 
+// --- pagamento elettronico delle multe ---
+{
+  ok(!!(await denied(p1, `insert into fine_payment_info (team_id, paypal_me) values ($1,'cassa')`, [team])), "solo l'esattore salva i dati di pagamento");
+  await as(esattore, `insert into fine_payment_info (team_id, paypal_me, iban, other_url, other_label) values ($1,'cassaMamba','IT60X0542811101000000123456','https://tipjar.example/cassa','TipJar')`, [team]);
+  ok(!!(await denied(esattore, `update fine_payment_info set other_url='javascript:alert(1)' where team_id=$1`, [team])), 'solo link https');
+  ok((await count(p2, `select count(*)::int c from fine_payment_info`)) === 1, 'i membri vedono i dati di pagamento');
+  ok((await count(outsider, `select count(*)::int c from fine_payment_info`)) === 0, 'gli esterni no');
+
+  await db.query(`delete from fines where user_id=$1`, [p2]);
+  const fa = (await as(esattore, `insert into fines (team_id,user_id,reason,amount,created_by) values ($1,$2,'Ritardo',3,$3) returning id`, [team, p2, esattore])).rows[0];
+  const fb = (await as(esattore, `insert into fines (team_id,user_id,reason,amount,created_by) values ($1,$2,'Parolaccia',4,$3) returning id`, [team, p2, esattore])).rows[0];
+  ok(!!(await denied(outsider, `select fine_claim_payment($1,5,'PayPal')`, [team])), 'un esterno non dichiara pagamenti');
+  ok(!!(await denied(p2, `insert into fine_payment_claims (team_id,user_id,amount,method) values ($1,$2,5,'x')`, [team, p2])), 'pagamenti solo tramite funzione');
+  const c1 = (await as(p2, `select fine_claim_payment($1,10,'PayPal') id`, [team])).rows[0].id;
+  ok((await count(esattore, `select count(*)::int c from notifications where title='Pagamento da confermare'`)) === 1, "l'esattore riceve la notifica");
+  ok((await count(p1, `select count(*)::int c from fine_payment_claims`)) === 0, 'gli altri non vedono i pagamenti');
+  ok(!!(await denied(p2, `select fine_resolve_claim($1,true)`, [c1])), 'non ci si conferma da soli');
+  ok((await db.query(`select paid from fines where id=$1`, [fa.id])).rows[0].paid === false, 'prima della conferma la multa resta da pagare');
+  await as(esattore, `select fine_resolve_claim($1,true)`, [c1]);
+  const paid = (await db.query(`select bool_and(paid) p from fines where id = any($1)`, [[fa.id, fb.id]])).rows[0].p;
+  ok(paid === true, 'confermato: le multe sono pagate');
+  ok(Number((await db.query(`select fine_credit($1,$2) c`, [team, p2])).rows[0].c) === 3, 'quello che avanza resta come anticipo');
+  ok(!!(await denied(esattore, `select fine_resolve_claim($1,true)`, [c1])), 'non si conferma due volte');
+  ok((await count(p2, `select count(*)::int c from notifications where title='Pagamento confermato'`)) === 1, 'notifica di conferma');
+  const c2 = (await as(p2, `select fine_claim_payment($1,2,'Revolut') id`, [team])).rows[0].id;
+  await as(esattore, `select fine_resolve_claim($1,false)`, [c2]);
+  ok(Number((await db.query(`select fine_credit($1,$2) c`, [team, p2])).rows[0].c) === 3, 'rifiutato: nessun credito');
+  ok(!!(await denied(p2, `select fine_claim_payment($1,2,'Contanti',null,current_date+30)`, [team])), 'niente date nel futuro');
+  const c3 = (await as(p2, `select fine_claim_payment($1,2,'Contanti','dati a Giulia',current_date-2) id`, [team])).rows[0].id;
+  ok((await db.query(`select paid_on = current_date-2 d from fine_payment_claims where id=$1`, [c3])).rows[0].d === true, 'contanti: si salva la data');
+  ok((await count(esattore, `select count(*)::int c from notifications where body like '%Giulia%'`)) === 1, "la nota arriva all'esattore");
+  ok(!!(await denied(p1, `select fine_cancel_claim($1)`, [c3])), 'solo chi ha dichiarato annulla');
+  await as(p2, `select fine_cancel_claim($1)`, [c3]);
+  ok((await db.query(`select count(*)::int c from fine_payment_claims where id=$1`, [c3])).rows[0].c === 0, 'pagamento annullato');
+  await db.query(`delete from fines where user_id=$1`, [p2]);
+  await db.query(`delete from fine_advances where user_id=$1`, [p2]);
+  await db.query(`delete from fine_payment_claims where user_id=$1`, [p2]);
+}
+
 // --- tipi evento, ritiri, eventi pubblici e vetrina ---
 const evOld = (await db.query(`select types, is_public from events where id=$1`, [ev])).rows[0];
 ok(evOld.types[0] === 'match' && evOld.is_public === true, 'evento creato col vecchio formato: convertito, partita pubblica');
