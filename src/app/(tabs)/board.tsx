@@ -74,29 +74,32 @@ export default function BoardScreen() {
       profile: names.has(user_id) ? { username: names.get(user_id)! } : null,
     }));
   }, [team.id, data]);
-  // modifiche in corso: chiave "messaggio|emoji" -> true (messa) / false (tolta)
-  const [pending, setPending] = useState<Record<string, boolean>>({});
+  // reazione scelta ma non ancora confermata dal server: messaggio -> emoji (null = tolta)
+  const [pending, setPending] = useState<Record<string, string | null>>({});
   const me = membership.user_id;
-  const rkey = (announcementId: string, emoji: string) => `${announcementId}|${emoji}`;
   const reactions: Reaction[] = [
-    ...(fetchedReactions ?? []).filter((r) => !(r.user_id === me && pending[rkey(r.announcement_id, r.emoji)] === false)),
+    ...(fetchedReactions ?? []).filter((r) => !(r.user_id === me && r.announcement_id in pending)),
     ...Object.entries(pending)
-      .filter(([k, on]) => on && !(fetchedReactions ?? []).some((r) => r.user_id === me && rkey(r.announcement_id, r.emoji) === k))
-      .map(([k]) => ({ announcement_id: k.split('|')[0], user_id: me, emoji: k.split('|')[1] })),
+      .filter(([, emoji]) => emoji)
+      .map(([announcement_id, emoji]) => ({ announcement_id, user_id: me, emoji: emoji as string })),
   ];
 
+  // una reazione a persona: toccare la propria la toglie, toccarne un'altra la cambia
   async function toggleReaction(announcementId: string, emoji: string) {
-    const k = rkey(announcementId, emoji);
-    const mine = reactions.some((r) => r.announcement_id === announcementId && r.user_id === me && r.emoji === emoji);
-    setPending((p) => ({ ...p, [k]: !mine }));
-    const { error } = mine
-      ? await supabase.from('announcement_reactions').delete().eq('announcement_id', announcementId).eq('user_id', me).eq('emoji', emoji)
-      : await supabase.from('announcement_reactions').insert({ announcement_id: announcementId, user_id: me, emoji });
+    const current = reactions.find((r) => r.announcement_id === announcementId && r.user_id === me)?.emoji ?? null;
+    const next = current === emoji ? null : emoji;
+    setPending((p) => ({ ...p, [announcementId]: next }));
+    const table = supabase.from('announcement_reactions');
+    const { error } = !next
+      ? await table.delete().eq('announcement_id', announcementId).eq('user_id', me)
+      : current
+        ? await table.update({ emoji: next, created_at: new Date().toISOString() }).eq('announcement_id', announcementId).eq('user_id', me)
+        : await table.insert({ announcement_id: announcementId, user_id: me, emoji: next });
     await reloadReactions();
     setPending((p) => {
-      const next = { ...p };
-      delete next[k];
-      return next;
+      const rest = { ...p };
+      delete rest[announcementId];
+      return rest;
     });
     if (error) showMessage('Reazione non salvata', errorMessage(error));
   }
@@ -326,7 +329,7 @@ function AnnouncementCard({
         {a.profile?.username ?? 'Squadra'} · {formatDateTime(a.created_at)}
         {a.edited_at ? ' · modificato' : ''}
       </Muted>
-      {/* reazioni: tocco = metti/togli, tocco lungo = chi ha reagito */}
+      {/* reazioni (una a testa): tocco = scegli/cambia/togli, tocco lungo = chi ha reagito */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
         {EMOJIS.map((emoji) => {
           const who = reactions.filter((r) => r.emoji === emoji);

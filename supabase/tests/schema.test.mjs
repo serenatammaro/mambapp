@@ -332,16 +332,24 @@ await as(admin, `update announcements set body='scritto da admin' where id=$1`, 
 ok((await db.query(`select body from announcements where id=$1`, [post])).rows[0].body === 'Arrivo 20 minuti dopo', "né altri né l'admin modificano messaggi altrui");
 ok(!!(await denied(p1, `update announcements set created_by=$1 where id=$2`, [p2, post])), "non si può cambiare l'autore");
 // reazioni
-await as(p2, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍'),($1,$2,'❤️')`, [post, p2]);
+await as(p2, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, p2]);
+await as(p1, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'❤️')`, [post, p1]);
 ok((await count(p1, `select count(*)::int c from announcement_reactions`)) === 2, 'i membri vedono le reazioni');
+ok(!!(await denied(p2, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'😂')`, [post, p2])), 'una sola reazione a persona per messaggio');
+await as(p2, `update announcement_reactions set emoji='😂', created_at=now() where announcement_id=$1 and user_id=$2`, [post, p2]);
+ok((await db.query(`select emoji from announcement_reactions where user_id=$1`, [p2])).rows[0].emoji === '😂', 'scegliendo un’altra emoji la reazione cambia');
+const reactNotes = (await db.query(`select body from notifications where user_id=$1 and title='Nuova reazione'`, [p1])).rows;
+ok(reactNotes.length === 1 && /ha reagito con 😂 a «Ritardo»/.test(reactNotes[0].body), `l'autore riceve una notifica con nome ed emoji (${reactNotes[0]?.body})`);
+ok((await db.query(`select count(*)::int c from notifications where title='Nuova reazione' and user_id<>$1`, [p1])).rows[0].c === 0, 'niente notifica per le proprie reazioni');
+await as(p1, `update announcement_reactions set emoji='❌' where user_id=$1`, [p2]);
+ok((await db.query(`select emoji from announcement_reactions where user_id=$1`, [p2])).rows[0].emoji === '😂', 'non si cambia la reazione di altri');
 ok((await count(outsider, `select count(*)::int c from announcement_reactions`)) === 0, 'esterno non vede le reazioni');
 ok(!!(await denied(p1, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, p2])), 'non si reagisce a nome di altri');
 ok(!!(await denied(outsider, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, outsider])), 'esterno non reagisce');
 ok(!!(await denied(p1, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'🍕')`, [post, p1])), 'solo le reazioni previste');
-ok(!!(await denied(p2, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, p2])), 'la stessa reazione una volta sola');
 await as(p1, `delete from announcement_reactions where user_id=$1`, [p2]);
 ok((await db.query(`select count(*)::int c from announcement_reactions`)).rows[0].c === 2, 'non si tolgono reazioni altrui');
-await as(p2, `delete from announcement_reactions where announcement_id=$1 and user_id=$2 and emoji='❤️'`, [post, p2]);
+await as(p2, `delete from announcement_reactions where announcement_id=$1 and user_id=$2`, [post, p2]);
 ok((await db.query(`select count(*)::int c from announcement_reactions`)).rows[0].c === 1, 'si toglie la propria reazione');
 await as(p2, `delete from announcements where id=$1`, [post]);
 ok((await db.query(`select count(*)::int c from announcements`)).rows[0].c === 1, 'non si cancellano i messaggi altrui');
