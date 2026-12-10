@@ -1,5 +1,5 @@
-// Babbo Natale o una renna che ogni tanto si affacciano dal bordo dello schermo,
-// solo nelle squadre che hanno organizzato il Secret Santa (quindi dal 1° dicembre al 6 gennaio). Toccandoli raccontano una battuta di Natale,
+// Babbo Natale o una renna che ogni tanto si affacciano dal bordo dello schermo
+// (solo dal 1° dicembre al 6 gennaio). Toccandoli raccontano una battuta di Natale,
 // come quelle dei "cracker": prima la domanda, poi la risposta.
 // Non compaiono se il telefono ha attivo "Riduci movimento".
 import { Ionicons } from '@expo/vector-icons';
@@ -7,13 +7,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
-import { supabase } from '@/lib/supabase';
-
-/** la squadra ha un Secret Santa in corso? (fuori stagione non e' visibile a nessuno) */
-async function teamHasSanta(teamId: string): Promise<boolean> {
-  const { count, error } = await supabase.from('secret_santas').select('id', { count: 'exact', head: true }).eq('team_id', teamId);
-  return !error && (count ?? 0) > 0;
-}
 
 const SIZE = 92;
 const native = Platform.OS !== 'web';
@@ -111,7 +104,7 @@ function ReindeerFace({ size }: { size: number }) {
   );
 }
 
-export function XmasVisitor({ teamId, bottom = 70 }: { teamId?: string; bottom?: number }) {
+export function XmasVisitor({ bottom = 70 }: { bottom?: number }) {
   const { width } = useWindowDimensions();
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [visit, setVisit] = useState<{ who: Who; side: 'left' | 'right'; key: number } | null>(null);
@@ -135,18 +128,12 @@ export function XmasVisitor({ teamId, bottom = 70 }: { teamId?: string; bottom?:
   /** prossima visita fra un po' */
   const schedule = useCallback((delay: number) => {
     clear();
-    const tick = async () => {
-      if (!teamId || !isSantaSeason()) return;
-      // controllato a ogni visita: se il Secret Santa viene creato o annullato nel frattempo, ci si adegua
-      if (!(await teamHasSanta(teamId))) {
-        timer.current = setTimeout(tick, nextDelay());
-        return;
-      }
+    timer.current = setTimeout(() => {
+      if (!isSantaSeason()) return;
       setJoke(null);
       setVisit({ who: Math.random() < 0.5 ? 'santa' : 'reindeer', side: Math.random() < 0.5 ? 'left' : 'right', key: Date.now() });
-    };
-    timer.current = setTimeout(tick, delay);
-  }, [teamId]);
+    }, delay);
+  }, []);
 
   /** se ne va (scivolando fuori) e programma la prossima visita */
   const leave = useCallback(() => {
@@ -160,10 +147,10 @@ export function XmasVisitor({ teamId, bottom = 70 }: { teamId?: string; bottom?:
 
   // avvio: solo in stagione e senza "Riduci movimento"
   useEffect(() => {
-    if (reduceMotion !== false || !teamId || !isSantaSeason()) return;
+    if (reduceMotion !== false || !isSantaSeason()) return;
     schedule(firstDelay());
     return clear;
-  }, [reduceMotion, teamId, schedule]);
+  }, [reduceMotion, schedule]);
 
   // entrata, dondolio e uscita automatica
   useEffect(() => {
