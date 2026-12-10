@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Button, Field, Loading, Muted, Screen, SectionTitle, showMessage } from '@/components/ui';
 import { useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
-import { cleanIban, formatIban, handleFrom } from '@/lib/payments';
+import * as Linking from 'expo-linking';
+import { Platform, View } from 'react-native';
+import { cleanIban, formatIban, handleFrom, isValidHandle, paypalUrl, revolutUrl } from '@/lib/payments';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { FinePaymentInfo } from '@/lib/types';
 
@@ -29,15 +31,19 @@ function Form({ teamId, initial }: { teamId: string; initial: FinePaymentInfo | 
   const [saving, setSaving] = useState(false);
 
   async function save() {
-    const pp = handleFrom(paypal, 'paypal.me');
-    const rv = handleFrom(revolut, 'revolut.me');
+    const pp = handleFrom(paypal);
+    const rv = handleFrom(revolut);
     const ib = cleanIban(iban);
     let url = otherUrl.trim();
     if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
     url = url.replace(/^http:\/\//i, 'https://');
-    const handleOk = (h: string) => /^[A-Za-z0-9._-]{1,64}$/.test(h);
-    if (pp && !handleOk(pp)) return showMessage('PayPal.me non valido', 'Scrivi il nome del tuo link, es. paypal.me/MarioRossi');
-    if (rv && !handleOk(rv)) return showMessage('Revolut.me non valido', 'Scrivi il nome del tuo link, es. revolut.me/mariorossi');
+    if (paypal.trim() && !isValidHandle(pp))
+      return showMessage(
+        'Link PayPal non valido',
+        'Serve il tuo link PayPal.me (non l’email). Nell’app PayPal: profilo › "Ottieni il tuo link PayPal.me" › copia e incollalo qui.',
+      );
+    if (revolut.trim() && !isValidHandle(rv))
+      return showMessage('Link Revolut non valido', 'Serve il tuo link Revolut.me, es. revolut.me/mariorossi');
     if (ib && !/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/.test(ib)) return showMessage('IBAN non valido', 'Controlla di averlo scritto tutto.');
     if (url && !/^https:\/\/[^\s]+\.[^\s]+/.test(url)) return showMessage('Link non valido', 'Incolla il link completo, es. https://...');
     setSaving(true);
@@ -67,10 +73,14 @@ function Form({ teamId, initial }: { teamId: string; initial: FinePaymentInfo | 
 
       <SectionTitle>PayPal</SectionTitle>
       <Field label="Il tuo link PayPal.me" value={paypal} onChangeText={setPaypal} placeholder="es. paypal.me/MarioRossi" autoCapitalize="none" autoCorrect={false} />
-      <Muted style={{ marginTop: -8, marginBottom: 12, fontSize: 12 }}>L’importo da pagare viene inserito da solo.</Muted>
+      <Muted style={{ marginTop: -8, marginBottom: 8, fontSize: 12 }}>
+        Puoi incollare il link copiato dall’app PayPal (Profilo › Il tuo link PayPal.me). L’importo da pagare viene inserito da solo.
+      </Muted>
+      <TestLink url={isValidHandle(handleFrom(paypal)) ? paypalUrl(handleFrom(paypal), 1) : null} />
 
       <SectionTitle>Revolut</SectionTitle>
       <Field label="Il tuo link Revolut.me" value={revolut} onChangeText={setRevolut} placeholder="es. revolut.me/mariorossi" autoCapitalize="none" autoCorrect={false} />
+      <TestLink url={isValidHandle(handleFrom(revolut)) ? revolutUrl(handleFrom(revolut)) : null} />
 
       <SectionTitle>Bonifico</SectionTitle>
       <Field label="IBAN" value={iban} onChangeText={setIban} placeholder="IT60 X054 2811 1010 0000 0123 456" autoCapitalize="characters" autoCorrect={false} />
@@ -82,5 +92,21 @@ function Form({ teamId, initial }: { teamId: string; initial: FinePaymentInfo | 
 
       <Button title="Salva" icon="checkmark" onPress={save} loading={saving} />
     </Screen>
+  );
+}
+
+/** Apre il link come lo vedranno i giocatori, per controllare che porti al proprio profilo */
+function TestLink({ url }: { url: string | null }) {
+  if (!url) return null;
+  return (
+    <View style={{ alignItems: 'flex-start', marginBottom: 14 }}>
+      <Button
+        small
+        title="Prova il link"
+        icon="open-outline"
+        variant="ghost"
+        onPress={() => (Platform.OS === 'web' ? window.open(url, '_blank', 'noopener') : Linking.openURL(url))}
+      />
+    </View>
   );
 }

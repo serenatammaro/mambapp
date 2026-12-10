@@ -3,12 +3,29 @@ import { Platform, Share } from 'react-native';
 import { showMessage } from '@/components/ui';
 import { FinePaymentInfo } from './types';
 
-/** "https://www.paypal.me/Nome/5" o "@Nome" -> "Nome" */
-export function handleFrom(text: string, host: 'paypal.me' | 'revolut.me'): string {
-  const t = text.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
-  const rest = t.toLowerCase().startsWith(host) ? t.slice(host.length) : t;
-  return rest.replace(/^\/+/, '').replace(/^@/, '').split(/[/?#]/)[0];
+/**
+ * Il nome del link, da qualsiasi forma lo si incolli:
+ * "paypal.me/Nome", "https://www.paypal.com/paypalme/Nome", "paypal.com/it/paypalme/Nome/5",
+ * "revolut.me/nome", "https://revolut.com/pay/nome", "@Nome" -> "Nome"
+ */
+export function handleFrom(text: string): string {
+  const parts = text
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .split(/[?#]/)[0]
+    .split('/')
+    .filter(Boolean);
+  if (!parts.length) return '';
+  // senza dominio davanti: e' gia' il nome
+  if (!/\.(me|com|it)$/i.test(parts[0])) return parts[0].replace(/^@/, '');
+  // paypal.com/paypalme/Nome (anche con il paese in mezzo), revolut.com/pay/nome
+  const marker = parts.findIndex((p) => /^(paypalme|pay)$/i.test(p));
+  const name = marker >= 0 ? parts[marker + 1] : parts[1];
+  return (name ?? '').replace(/^@/, '');
 }
+
+/** vero se sembra un nome valido (non un dominio o un'email) */
+export const isValidHandle = (h: string) => /^[A-Za-z0-9._-]{1,64}$/.test(h) && !/\.(me|com|it)$/i.test(h);
 
 export const cleanIban = (text: string) => text.replace(/\s+/g, '').toUpperCase();
 /** IT60 X054 2811 ... */

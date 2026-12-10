@@ -10,7 +10,7 @@ import { useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
 import { formatDate, formatEuro, parseAmount } from '@/lib/format';
-import { copyText, formatIban, hasPaymentInfo, paypalUrl, revolutUrl } from '@/lib/payments';
+import { copyText, formatIban, hasPaymentInfo, isValidHandle, paypalUrl, revolutUrl } from '@/lib/payments';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Fine, FinePaymentClaim, FinePaymentInfo } from '@/lib/types';
 
@@ -46,7 +46,7 @@ export default function PayFinesScreen() {
 
 function PayForm({
   teamId,
-  info,
+  info: savedInfo,
   due,
   claims,
   reload,
@@ -58,6 +58,12 @@ function PayForm({
   reload: () => void;
 }) {
   const theme = useTheme();
+  // un link salvato male (es. "paypal.com") non si mostra: porterebbe a una pagina di errore
+  const info = savedInfo && {
+    ...savedInfo,
+    paypal_me: savedInfo.paypal_me && isValidHandle(savedInfo.paypal_me) ? savedInfo.paypal_me : null,
+    revolut_me: savedInfo.revolut_me && isValidHandle(savedInfo.revolut_me) ? savedInfo.revolut_me : null,
+  };
   const pending = claims.reduce((s, c) => s + Number(c.amount), 0);
   const toPay = Math.max(0, Math.round((due - pending) * 100) / 100);
   const methods = [
