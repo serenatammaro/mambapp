@@ -224,6 +224,7 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   await db.query(`update teams set plan='free' where id=$1`, [team]);
   ok(/piani Base/.test(await denied(mister, `select * from attendance_stats($1)`, [team])), 'squadra Gratuita: niente statistiche');
   ok(/piani Base/.test(await denied(mister, `select set_attendance_outcome($1,$2,'absent')`, [t1, p1])), 'squadra Gratuita: niente correzione presenze');
+  ok(/piani Base/.test(await denied(p1, `select * from attendance_team_summary($1)`, [team])), 'squadra Gratuita: niente media squadra');
   await db.query(`update teams set plan='base' where id=$1`, [team]);
   ok((await as(mister, `select * from attendance_stats($1)`, [team])).rows.length === 2, 'squadra Base: statistiche disponibili');
   await db.query(`update teams set plan='pro' where id=$1`, [team]);
@@ -253,6 +254,9 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   const mine = await stats(p1, null);
   ok(mine.length === 1 && mine[0].user_id === p1 && mine[0].convocations === 3, 'il giocatore vede solo le proprie statistiche');
   ok(!!(await denied(outsider, `select * from attendance_stats($1)`, [team])), 'gli esterni non vedono le statistiche');
+  const avg = (await as(p1, `select * from attendance_team_summary($1,$2)`, [team, ['training']])).rows[0];
+  ok(avg.players === 2 && avg.convocations === 4 && avg.present === 2 && avg.absent === 1 && avg.declined === 1, 'media squadra: totali di tutta la squadra, visibili anche al giocatore');
+  ok(!!(await denied(outsider, `select * from attendance_team_summary($1)`, [team])), 'gli esterni non vedono la media');
   await as(mister, `select set_attendance_outcome($1,$2,null)`, [t1, p1]);
   ok((await stats(mister, ['training'])).find((x) => x.user_id === p1).present === 2, 'correzione annullata: torna la risposta del giocatore');
   await db.query(`delete from notifications where title='Presenza aggiornata'`);

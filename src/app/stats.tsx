@@ -60,6 +60,9 @@ export default function StatsScreen() {
   const [to, setTo] = useState(today);
   // chi si guarda: null = tutti (solo admin/mister); gli altri vedono solo se stessi
   const [player, setPlayer] = useState<string | null>(seeAll ? (params.user ?? null) : membership.user_id);
+  // confronto: media della squadra e (solo admin/mister) compagne scelte
+  const [withAvg, setWithAvg] = useState(true);
+  const [others, setOthers] = useState<string[]>([]);
 
   const range: [Date | null, Date | null] =
     period === 'month'
@@ -107,6 +110,18 @@ export default function StatsScreen() {
     return rows.sort((a, b) => b.event.starts_at.localeCompare(a.event.starts_at));
   }, [player, team.id, kind, fromIso, toIso]);
 
+  // totali di tutta la squadra, senza nomi (per la media)
+  const summary = useData(async () => {
+    if (!player || !hasStats) return null;
+    const { data: res } = await supabase.rpc('attendance_team_summary', {
+      p_team: team.id,
+      p_types: types,
+      p_from: fromIso,
+      p_to: toIso,
+    });
+    return ((res ?? []) as TeamSummary[])[0] ?? null;
+  }, [player, hasStats, team.id, kind, fromIso, toIso]);
+
   const rows = data ?? [];
   const shown = player ? rows.filter((r) => r.user_id === player) : rows;
   const totals = STAT_ITEMS.reduce(
@@ -128,7 +143,14 @@ export default function StatsScreen() {
   }
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => { reload(); events.reload(); }}>
+    <Screen
+      refreshing={refreshing}
+      onRefresh={() => {
+        reload();
+        events.reload();
+        summary.reload();
+      }}
+    >
       <Stack.Screen options={{ title: seeAll ? 'Statistiche presenze' : 'Le mie presenze' }} />
 
       <Segmented<Kind>
@@ -227,12 +249,31 @@ export default function StatsScreen() {
           )}
 
           {player && (
+            <Comparison
+              me={rows.find((r) => r.user_id === player) ?? null}
+              meLabel={player === membership.user_id ? 'Tu' : playerName}
+              rows={rows}
+              summary={summary.data}
+              canPickPlayers={seeAll}
+              withAvg={withAvg}
+              onToggleAvg={() => setWithAvg((v) => !v)}
+              others={others.filter((id) => id !== player)}
+              onOthers={setOthers}
+            />
+          )}
+
+          {player && (
             <>
               <SectionTitle>Evento per evento</SectionTitle>
               {events.loading ? (
                 <Loading />
               ) : (
-                (events.data ?? []).map((r) => <EventLine key={r.event.id} r={r} />)
+                <>
+                  {(events.data ?? []).map((r) => (
+                    <EventLine key={r.event.id} r={r} />
+                  ))}
+                  {events.data?.length === 0 && <Empty text="Nessun evento in questo periodo" icon="calendar-outline" />}
+                </>
               )}
             </>
           )}
@@ -244,6 +285,109 @@ export default function StatsScreen() {
         dalla pagina dell’evento{kind === 'match' ? '; le partite includono le amichevoli' : ''}.
       </Muted>
     </Screen>
+  );
+}
+
+/** Totali di tutta la squadra (attendance_team_summary) */
+interface TeamSummary {
+  players: number;
+  convocations: number;
+  present: number;
+  declined: number;
+  absent: number;
+  withdrew: number;
+  no_answer: number;
+}
+
+type Counts = Pick<StatRow, StatKey | 'convocations'>;
+
+/** Confronto: la persona scelta contro la media della squadra e, per admin/mister, contro le compagne scelte */
+function Comparison({
+  me,
+  meLabel,
+  rows,
+  summary,
+  canPickPlayers,
+  withAvg,
+  onToggleAvg,
+  others,
+  onOthers,
+}: {
+  me: StatRow | null;
+  meLabel: string;
+  rows: StatRow[];
+  summary: TeamSummary | null;
+  canPickPlayers: boolean;
+  withAvg: boolean;
+  onToggleAvg: () => void;
+  others: string[];
+  onOthers: (ids: string[]) => void;
+}) {
+  const theme = useTheme();
+  if (!me) return null;
+  const mates = rows.filter((r) => r.user_id !== me.user_id);
+  const allOn = mates.length > 0 && mates.every((r) => others.includes(r.user_id));
+  const toggle = (id: string) => onOthers(others.includes(id) ? others.filter((x) => x !== id) : [...others, id]);
+  const picked = mates
+    .filter((r) => others.includes(r.user_id))
+    .sort((a, b) => pct(b.present, b.convocations) - pct(a.present, a.convocations));
+
+  const lines: { key: string; label: string; c: Counts; highlight?: boolean; sub?: string }[] = [
+    { key: 'me', label: meLabel, c: me, highlight: true },
+    ...(withAvg && summary && summary.convocations > 0
+      ? [{ key: 'avg', label: 'Media squadra', c: summary, sub: `${summary.players} ${summary.players === 1 ? 'persona' : 'persone'}` }]
+      : []),
+    ...picked.map((r) => ({ key: r.user_id, label: r.username, c: r as Counts })),
+  ];
+  const diff = summary && summary.convocations ? pct(me.present, me.convocations) - pct(summary.present, summary.convocations) : null;
+
+  return (
+    <>
+      <SectionTitle>Confronto</SectionTitle>
+      <Card>
+        <Text style={[styles.label, { marginBottom: 6 }]}>Compara con</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+          <FilterChip label="Media squadra" on={withAvg} onPress={onToggleAvg} />
+          {canPickPlayers && mates.length > 0 && (
+            <>
+              <FilterChip label="Tutti" on={allOn} onPress={() => onOthers(allOn ? [] : mates.map((r) => r.user_id))} />
+              {mates.map((r) => (
+                <FilterChip key={r.user_id} label={r.username} on={others.includes(r.user_id)} onPress={() => toggle(r.user_id)} />
+              ))}
+            </>
+          )}
+        </View>
+
+        {lines.map((l) => (
+          <View key={l.key} style={{ marginBottom: 12 }}>
+            <View style={[styles.between, { marginBottom: 4 }]}>
+              <Text style={{ flex: 1, marginRight: 8, color: l.highlight ? theme.primary : colors.text, fontWeight: l.highlight ? '700' : '600' }}>
+                {l.label}
+                {l.sub ? <Text style={{ color: colors.muted, fontWeight: '400', fontSize: 12 }}>{`  ${l.sub}`}</Text> : null}
+              </Text>
+              <Text style={{ fontWeight: '700', color: l.highlight ? theme.primary : colors.text }}>{pct(l.c.present, l.c.convocations)}%</Text>
+            </View>
+            <StackedBar parts={STAT_ITEMS.map((it) => ({ value: l.c[it.key], color: it.color }))} height={l.highlight ? 14 : 10} />
+          </View>
+        ))}
+
+        {withAvg && diff !== null && (
+          <Muted style={{ fontSize: 13 }}>
+            {diff === 0
+              ? 'Presenze in linea con la media della squadra.'
+              : `Presenze ${diff > 0 ? 'sopra' : 'sotto'} la media della squadra di ${Math.abs(diff)} punti.`}
+          </Muted>
+        )}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+          {STAT_ITEMS.map((it) => (
+            <View key={it.key} style={[styles.row, { gap: 4 }]}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: it.color }} />
+              <Muted style={{ fontSize: 12 }}>{it.label}</Muted>
+            </View>
+          ))}
+        </View>
+      </Card>
+    </>
   );
 }
 
