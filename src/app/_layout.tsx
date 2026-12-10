@@ -8,7 +8,7 @@ import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
 import { watchForUpdates } from '@/lib/updates';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/hooks/useTheme';
 
 configureNotificationHandler();
@@ -134,13 +134,26 @@ function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean) {
 
 /** Registra il token push e apre la schermata giusta quando si tocca una notifica */
 function usePushSetup(userId: string | undefined) {
+  // squadre sempre aggiornate per il listener (registrato una volta sola)
+  const team = useTeam();
+  const teamRef = useRef(team);
+  useEffect(() => {
+    teamRef.current = team;
+  }, [team]);
+
   useEffect(() => {
     if (!userId || Platform.OS === 'web') return;
     registerForPush(userId).then((reason) => {
       if (reason) console.log('[push]', reason);
     });
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+    const sub = Notifications.addNotificationResponseReceivedListener(async (response) => {
       const data = response.notification.request.content.data as Record<string, string>;
+      // la notifica riguarda un'altra squadra: prima si passa a quella squadra
+      const teamId = await teamOfPush(data);
+      const { current, memberships, selectTeam } = teamRef.current;
+      if (teamId && teamId !== current?.team_id && memberships.some((m) => m.team_id === teamId && m.status === 'active')) {
+        selectTeam(teamId);
+      }
       if (data?.request_id) router.push({ pathname: '/superadmin', params: { tab: 'codes' } });
       else if (data?.type === 'support' && data?.support_id && response.notification.request.content.title?.startsWith('Messaggio'))
         router.push({ pathname: '/superadmin', params: { tab: 'support' } });
@@ -152,6 +165,21 @@ function usePushSetup(userId: string | undefined) {
     });
     return () => sub.remove();
   }, [userId]);
+}
+
+/** Squadra a cui si riferisce una notifica push (dai dati che contiene) */
+async function teamOfPush(data: Record<string, string> | undefined): Promise<string | null> {
+  if (!data) return null;
+  if (data.team_id) return data.team_id;
+  const lookup = async (table: string, id: string) => {
+    const { data: row } = await supabase.from(table).select('team_id').eq('id', id).maybeSingle();
+    return (row as { team_id: string } | null)?.team_id ?? null;
+  };
+  if (data.santa_id) return lookup('secret_santas', data.santa_id);
+  if (data.event_id) return lookup('events', data.event_id);
+  if (data.fine_id) return lookup('fines', data.fine_id);
+  if (data.announcement_id) return lookup('announcements', data.announcement_id);
+  return null;
 }
 
 function MissingConfig() {
