@@ -257,6 +257,24 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   const avg = (await as(p1, `select * from attendance_team_summary($1,$2)`, [team, ['training']])).rows[0];
   ok(avg.players === 2 && avg.convocations === 4 && avg.present === 2 && avg.absent === 1 && avg.declined === 1, 'media squadra: totali di tutta la squadra, visibili anche al giocatore');
   ok(!!(await denied(outsider, `select * from attendance_team_summary($1)`, [team])), 'gli esterni non vedono la media');
+  // --- presenze passate ---
+  const entries = (list) => JSON.stringify(list);
+  ok(!!(await denied(p1, `select record_past_attendance($1,'training',current_date-20,$2)`, [team, entries([{ user_id: p1, status: 'present' }])])), 'il giocatore non registra presenze passate');
+  ok(!!(await denied(mister, `select record_past_attendance($1,'training',current_date,$2)`, [team, entries([{ user_id: p1, status: 'present' }])])), 'solo date passate');
+  const notesBefore = (await db.query(`select count(*)::int c from notifications where title='Nuova convocazione'`)).rows[0].c;
+  const pe = (await as(mister, `select record_past_attendance($1,'training',current_date-20,$2) id`, [team, entries([
+    { user_id: p1, status: 'present' }, { user_id: p2, status: 'withdrew', note: 'febbre' }])])).rows[0].id;
+  const pev = (await db.query(`select title, types, is_public from events where id=$1`, [pe])).rows[0];
+  ok(pev.title === 'Allenamento' && pev.types[0] === 'training' && pev.is_public === false, 'presenze passate: creato l’allenamento di quel giorno');
+  ok((await db.query(`select count(*)::int c from notifications where title='Nuova convocazione'`)).rows[0].c === notesBefore, 'nessuna notifica di convocazione per eventi passati');
+  const pe2 = (await as(admin, `select record_past_attendance($1,'training',current_date-20,$2) id`, [team, entries([{ user_id: p2, status: 'declined' }])])).rows[0].id;
+  ok(pe2 === pe, 'stesso giorno e tipo: si aggiorna lo stesso evento');
+  const st = (await as(mister, `select * from attendance_stats($1,$2,now()-interval '25 days',now()-interval '15 days')`, [team, ['training']])).rows;
+  ok(st.find((x) => x.user_id === p1).present === 1 && st.find((x) => x.user_id === p2).declined === 1, 'presenze passate contate nelle statistiche');
+  await as(mister, `select record_past_attendance($1,'training',current_date-20,$2)`, [team, entries([{ user_id: p2, status: 'remove' }])]);
+  ok((await db.query(`select count(*)::int c from event_attendance where event_id=$1`, [pe])).rows[0].c === 1, 'si può togliere una persona');
+  ok(!!(await denied(mister, `select record_past_attendance($1,'training',current_date-20,$2)`, [team, entries([{ user_id: outsider, status: 'present' }])])), 'solo persone della squadra');
+  await db.query(`delete from events where id=$1`, [pe]);
   await as(mister, `select set_attendance_outcome($1,$2,null)`, [t1, p1]);
   ok((await stats(mister, ['training'])).find((x) => x.user_id === p1).present === 2, 'correzione annullata: torna la risposta del giocatore');
   await db.query(`delete from notifications where title='Presenza aggiornata'`);

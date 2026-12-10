@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DateTimeField } from '@/components/DateTimeField';
 import { DonutChart, StackedBar } from '@/components/DonutChart';
+import { ImportAttendanceModal } from '@/components/ImportAttendanceModal';
+import { PastAttendanceModal } from '@/components/PastAttendanceModal';
 import { addDays, FilterChip, startOfDay } from '@/components/Filters';
-import { Badge, Card, colors, Empty, Loading, Muted, Screen, SectionTitle, Segmented, styles } from '@/components/ui';
+import { Badge, Button, Card, colors, Empty, Loading, Muted, Screen, SectionTitle, Segmented, styles } from '@/components/ui';
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
@@ -63,6 +65,8 @@ export default function StatsScreen() {
   // confronto: media della squadra e (solo admin/mister) compagne scelte
   const [withAvg, setWithAvg] = useState(true);
   const [others, setOthers] = useState<string[]>([]);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const range: [Date | null, Date | null] =
     period === 'month'
@@ -152,6 +156,36 @@ export default function StatsScreen() {
       }}
     >
       <Stack.Screen options={{ title: seeAll ? 'Statistiche presenze' : 'Le mie presenze' }} />
+      {seeAll && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+          <View style={{ flexGrow: 1 }}>
+            <Button title="Aggiungi presenze passate" icon="time-outline" variant="secondary" onPress={() => setPastOpen(true)} />
+          </View>
+          <View style={{ flexGrow: 1 }}>
+            <Button title="Importa da Excel" icon="document-text-outline" variant="secondary" onPress={() => setImportOpen(true)} />
+          </View>
+        </View>
+      )}
+      <ImportAttendanceModal
+        visible={importOpen}
+        teamId={team.id}
+        onClose={() => setImportOpen(false)}
+        onSaved={() => {
+          reload();
+          events.reload();
+          summary.reload();
+        }}
+      />
+      <PastAttendanceModal
+        visible={pastOpen}
+        teamId={team.id}
+        onClose={() => setPastOpen(false)}
+        onSaved={() => {
+          reload();
+          events.reload();
+          summary.reload();
+        }}
+      />
 
       <Segmented<Kind>
         options={[
