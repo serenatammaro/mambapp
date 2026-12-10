@@ -20,7 +20,7 @@ import {
   compareNames,
   sortByName,
 } from '@/lib/santa';
-import { supabase } from '@/lib/supabase';
+import { errorMessage, supabase } from '@/lib/supabase';
 import { TeamMember } from '@/lib/types';
 
 type Member = Pick<TeamMember, 'user_id' | 'is_admin' | 'is_mister'> & { profile?: { username: string } };
@@ -144,10 +144,21 @@ export default function SantaManageScreen() {
   async function remove(p: SantaParticipant) {
     const yes = await confirmAction(
       `Togliere ${p.display_name}?`,
-      drawn ? 'Gli abbinamenti attuali verranno cancellati e dovrai rifare il sorteggio.' : 'Non parteciperà al Secret Santa.',
+      drawn
+        ? `Chi faceva il regalo a ${p.display_name} lo farà a un’altra persona e riceverà una notifica: gli altri abbinamenti restano uguali.`
+        : 'Non parteciperà al Secret Santa.',
       'Togli',
     );
-    if (yes && (await run('remove', 'santa_remove_participant', { p_participant: p.id }))) setOpenId(null);
+    if (!yes) return;
+    setBusy('remove');
+    const { data, error } = await supabase.rpc('santa_remove_participant', { p_participant: p.id });
+    setBusy(null);
+    if (error) return showMessage('Errore', errorMessage(error));
+    setOpenId(null);
+    await reload();
+    if (data === 'kept') showMessage(`${p.display_name} non partecipa più`, 'Gli abbinamenti sono stati sistemati: solo chi cambia ha ricevuto una notifica.');
+    else if (data === 'reset')
+      showMessage(`${p.display_name} non partecipa più`, 'Con chi è rimasto non si potevano sistemare gli abbinamenti: rifai il sorteggio.');
   }
 
   async function link(p: SantaParticipant, m: Member) {

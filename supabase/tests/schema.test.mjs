@@ -758,6 +758,34 @@ console.log('\n— Secret Santa —');
   await as(admin, `select santa_set_babbo($1, $2)`, [santa, admin]);
   ok((await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 6, 'un admin può riprendersi il ruolo');
 
+  // togliere qualcuno dopo il sorteggio: gli altri abbinamenti restano
+  const arcs = async () => Object.fromEntries((await db.query(`select giver_id, receiver_id from secret_santa_assignments where santa_id=$1`, [santa])).rows.map((r) => [r.giver_id, r.receiver_id]));
+  const validPerm = (m) => Object.keys(m).length === new Set(Object.values(m)).size && Object.entries(m).every(([g, r]) => g !== r && m[r] !== undefined);
+  const cugino = (await as(admin, `select santa_add_participant($1, null, 'Cugino') id`, [santa])).rows[0].id;
+  await as(admin, `select santa_draw($1)`, [santa]);
+  let m0 = await arcs();
+  const giverOfCugino = Object.keys(m0).find((g) => m0[g] === cugino);
+  const res1 = (await as(admin, `select santa_remove_participant($1) r`, [cugino])).rows[0].r;
+  let m1 = await arcs();
+  const changed1 = Object.keys(m1).filter((g) => m1[g] !== m0[g]);
+  ok(res1 === 'kept' && Object.keys(m1).length === 6 && validPerm(m1) && changed1.length <= 2
+    && (await db.query(`select drawn_at from secret_santas where id=$1`, [santa])).rows[0].drawn_at !== null,
+    'togliere qualcuno dopo il sorteggio: si ricollega chi gli faceva il regalo, gli altri restano uguali');
+  ok(changed1.length === 0 || m1[giverOfCugino] !== cugino, '...e nessuno fa più il regalo alla persona tolta');
+
+  // caso difficile: la persona tolta e un'altra si facevano il regalo a vicenda
+  const cugina = (await as(admin, `select santa_add_participant($1, null, 'Cugina') id`, [santa])).rows[0].id;
+  await as(admin, `select santa_draw($1)`, [santa]);
+  const ids = Object.keys(await arcs()).filter((g) => g !== cugina && g !== manual);
+  await db.query(`delete from secret_santa_assignments where santa_id=$1`, [santa]);
+  const forced = [[cugina, manual], [manual, cugina], ...ids.map((g, i) => [g, ids[(i + 1) % ids.length]])];
+  for (const [g, r] of forced) await db.query(`insert into secret_santa_assignments (giver_id, santa_id, receiver_id) values ($1,$2,$3)`, [g, santa, r]);
+  const res2 = (await as(admin, `select santa_remove_participant($1) r`, [cugina])).rows[0].r;
+  const m2 = await arcs();
+  ok(res2 === 'kept' && Object.keys(m2).length === 6 && validPerm(m2) && m2[manual] !== undefined
+    && Object.values(m2).includes(manual), 'togliere chi era in coppia "a vicenda": scambio con un\'altra coppia, tutti hanno ancora un regalo');
+  ok(!!(await denied(a, `select santa_remove_participant($1)`, [manual])), 'solo Babbo Natale toglie le persone');
+
   // aggiungere qualcuno dopo il sorteggio lo azzera
   await as(admin, `select santa_add_participant($1, null, 'Nonna')`, [santa]);
   ok((await db.query(`select drawn_at from secret_santas where id=$1`, [santa])).rows[0].drawn_at === null
