@@ -186,7 +186,7 @@ export default function StatsScreen() {
         <>
           <Text style={[styles.label, { marginBottom: 6 }]}>Giocatore</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-            <FilterChip label="Tutti" on={player === null} onPress={() => setPlayer(null)} />
+            <FilterChip label="Squadra" on={player === null} onPress={() => setPlayer(null)} />
             {rows.map((r) => (
               <FilterChip key={r.user_id} label={r.username} on={player === r.user_id} onPress={() => setPlayer(r.user_id)} />
             ))}
