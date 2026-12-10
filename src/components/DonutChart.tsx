@@ -1,8 +1,8 @@
 import { Text, View } from 'react-native';
-import Svg, { Circle, G } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { colors } from '@/components/ui';
 
-/** Grafico a ciambella: ogni fetta e' un arco del cerchio (tratteggio del bordo) */
+/** Grafico a ciambella: ogni fetta e' un arco del cerchio (tratteggio del bordo), in senso orario da ore 12 */
 export function DonutChart({
   slices,
   size = 170,
@@ -29,7 +29,6 @@ export function DonutChart({
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        <G rotation={-90} origin={`${size / 2}, ${size / 2}`}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.border} strokeWidth={thickness} fill="none" />
           {arcs.map((a, i) => (
             <Circle
@@ -42,10 +41,10 @@ export function DonutChart({
               fill="none"
               // una fetta sola che copre tutto: cerchio pieno, senza tratteggio
               strokeDasharray={arcs.length === 1 ? undefined : `${a.len} ${circ - a.len}`}
-              strokeDashoffset={-a.offset}
+              // il tratto parte da ore 3: spostato di un quarto per partire da ore 12 (senza ruotare, che sul web da' errore)
+              strokeDashoffset={circ / 4 - a.offset}
             />
           ))}
-        </G>
       </Svg>
       {centerTop ? <Text style={{ fontSize: 26, fontWeight: '700', color: colors.text }}>{centerTop}</Text> : null}
       {centerBottom ? <Text style={{ fontSize: 12, color: colors.muted }}>{centerBottom}</Text> : null}

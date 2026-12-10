@@ -62,7 +62,10 @@ export default function EventDetailScreen() {
   const mine = attendance.find((a) => a.user_id === userId);
   const isPast = new Date(event.starts_at) < new Date();
   const notConvoked = members.filter((m) => !attendance.some((a) => a.user_id === m.user_id));
-  const count = (r: AttendanceResponse) => attendance.filter((a) => a.response === r).length;
+  // conta la presenza effettiva se mister/admin l'hanno corretta, altrimenti la risposta
+  const finalResponse = (a: Attendance): AttendanceResponse =>
+    a.outcome ? (a.outcome === 'present' ? 'yes' : 'no') : a.response;
+  const count = (r: AttendanceResponse) => attendance.filter((a) => finalResponse(a) === r).length;
   const corrected = attendance.filter((a) => a.outcome).length;
   const canCorrect = perms.canManageTeam && canSetOutcome(event.starts_at);
   const nameOf = (uid: string | null | undefined) => members.find((m) => m.user_id === uid)?.profile?.username ?? 'mister/admin';
