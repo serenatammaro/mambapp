@@ -3,7 +3,7 @@ import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { LogBox, Platform, Text, View } from 'react-native';
-import { colors, Loading, styles } from '@/components/ui';
+import { colors, HeaderIcon, Loading, styles } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
@@ -31,6 +31,9 @@ export default function RootLayout() {
   );
 }
 
+/** Pagine di partenza: non serve la freccia verso la Home */
+const NO_BACK_TO_HOME = new Set(['(tabs)', '(auth)', 'my-teams', 'onboarding']);
+
 function RootNavigator() {
   const theme = useTheme();
   const { session, profile, loading: authLoading } = useAuth();
@@ -50,13 +53,18 @@ function RootNavigator() {
     <>
     <StatusBar style={theme.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
     <Stack
-      screenOptions={{
+      screenOptions={({ navigation, route }) => ({
         headerStyle: { backgroundColor: theme.primary },
         headerTintColor: theme.onPrimary,
         headerTitleStyle: { color: theme.onPrimary },
         contentStyle: { backgroundColor: colors.background },
         headerBackButtonDisplayMode: 'minimal',
-      }}
+        // pagina aperta direttamente o ricaricata (soprattutto sul web): non c'e' una pagina precedente,
+        // quindi niente freccia "indietro". Ne mettiamo una che porta alla Home.
+        ...(!navigation.canGoBack() && !NO_BACK_TO_HOME.has(route.name)
+          ? { headerLeft: () => <HeaderIcon name="arrow-back" onPress={() => router.replace('/')} /> }
+          : null),
+      })}
     >
       <Stack.Protected guard={!loggedIn}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />

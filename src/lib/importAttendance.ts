@@ -1,5 +1,6 @@
 // Import delle presenze passate da file Excel (.xlsx) o CSV, senza librerie esterne.
 // Una riga per persona per evento:  Data | Tipo | Giocatore | Presenza | Nota
+import { strFromU8, unzipSync } from 'fflate';
 import { plainText } from '@/components/Filters';
 import type { PastStatus, PastType } from '@/components/PastAttendanceModal';
 
@@ -21,21 +22,21 @@ export interface ImportResult {
 }
 
 // ---------------------------------------------------------------------
-// Lettura del file
+// Lettura del file (stesso codice su telefono e web: niente funzioni del browser)
 // ---------------------------------------------------------------------
 
-/** Legge un file .xlsx o .csv e restituisce le righe come tabella di testi */
-export async function readTable(file: File): Promise<string[][]> {
-  const name = file.name.toLowerCase();
-  if (name.endsWith('.csv') || name.endsWith('.txt')) return parseCsv(await file.text());
-  if (name.endsWith('.xlsx')) return readXlsx(new Uint8Array(await file.arrayBuffer()));
+/** Legge i byte di un file .xlsx o .csv e restituisce le righe come tabella di testi */
+export function readTableFromBytes(fileName: string, bytes: Uint8Array): string[][] {
+  const name = fileName.toLowerCase();
+  if (name.endsWith('.csv') || name.endsWith('.txt')) return parseCsv(strFromU8(bytes));
+  if (name.endsWith('.xlsx')) return readXlsx(bytes);
   if (name.endsWith('.xls')) throw new Error('Il formato .xls (Excel vecchio) non è supportato: salva il file come .xlsx o .csv.');
   throw new Error('Scegli un file Excel (.xlsx) o CSV.');
 }
 
 /** CSV con separatore ; , o tab (rilevato dalla prima riga), virgolette come in Excel */
 export function parseCsv(text: string): string[][] {
-  const clean = text.replace(/^﻿/, '');
+  const clean = text.replace(/^\uFEFF/, '');
   const first = clean.split(/\r?\n/, 1)[0] ?? '';
   const sep = [';', '\t', ','].sort((a, b) => first.split(b).length - first.split(a).length)[0];
   const rows: string[][] = [];
@@ -69,43 +70,28 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-/** File dentro uno zip (un .xlsx e' uno zip di file XML) */
-async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  // fine della "central directory": firma 0x06054b50, cercata dal fondo
-  let eocd = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
-    if (view.getUint32(i, true) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) throw new Error('Il file non sembra un Excel valido.');
-  const count = view.getUint16(eocd + 10, true);
-  let p = view.getUint32(eocd + 16, true);
-  const files = new Map<string, Uint8Array>();
-  const decoder = new TextDecoder();
-  for (let n = 0; n < count; n++) {
-    if (view.getUint32(p, true) !== 0x02014b50) break;
-    const method = view.getUint16(p + 10, true);
-    const size = view.getUint32(p + 20, true);
-    const nameLen = view.getUint16(p + 28, true);
-    const extraLen = view.getUint16(p + 30, true);
-    const commentLen = view.getUint16(p + 32, true);
-    const local = view.getUint32(p + 42, true);
-    const name = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen));
-    p += 46 + nameLen + extraLen + commentLen;
-    // servono solo i fogli e i testi condivisi
-    if (!/^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(name)) continue;
-    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    const data = bytes.subarray(start, start + size);
-    if (method === 0) files.set(name, data);
-    else if (method === 8) {
-      const stream = new Blob([data.slice()]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      files.set(name, new Uint8Array(await new Response(stream).arrayBuffer()));
-    }
-  }
-  return files;
+/** Testo XML -> testo normale (entita' &amp; &lt; &#233; ...) */
+function xmlText(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/** Valore di un attributo XML (es. attr('<sheet r:id="rId1"/>', 'r:id')) */
+function attr(tag: string, name: string): string | null {
+  const m = tag.match(new RegExp(`\\s${name.replace(':', '\\:')}="([^"]*)"`));
+  return m ? xmlText(m[1]) : null;
+}
+
+/** Tutti i testi <t>...</t> dentro un pezzo di XML (senza la pronuncia fonetica <rPh>) */
+function allText(xml: string): string {
+  const clean = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+  return [...clean.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => xmlText(m[1])).join('');
 }
 
 /** Colonna di un riferimento di cella (es. "C12" -> 2) */
@@ -117,39 +103,43 @@ function colIndex(ref: string): number {
 }
 
 /** Primo foglio di un file .xlsx come tabella di testi (le date restano numeri seriali di Excel) */
-export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
-  const files = await unzip(bytes);
-  const decoder = new TextDecoder();
-  const xml = (name: string) => {
-    const f = files.get(name);
-    return f ? new DOMParser().parseFromString(decoder.decode(f), 'application/xml') : null;
-  };
-  // testi condivisi
-  const shared: string[] = [];
-  const ss = xml('xl/sharedStrings.xml');
-  if (ss) for (const si of Array.from(ss.getElementsByTagName('si'))) shared.push(Array.from(si.getElementsByTagName('t')).map((t) => t.textContent ?? '').join(''));
+export function readXlsx(bytes: Uint8Array): string[][] {
+  let files: Record<string, Uint8Array>;
+  try {
+    // servono solo i fogli, il workbook e i testi condivisi
+    files = unzipSync(bytes, {
+      filter: (f) => /^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(f.name),
+    });
+  } catch {
+    throw new Error('Il file non sembra un Excel valido.');
+  }
+  const xml = (name: string) => (files[name] ? strFromU8(files[name]) : null);
+
+  const shared = [...(xml('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => allText(m[1]));
+
   // primo foglio secondo il workbook (se non si trova: sheet1.xml)
   let sheetPath = 'xl/worksheets/sheet1.xml';
-  const wb = xml('xl/workbook.xml');
-  const rels = xml('xl/_rels/workbook.xml.rels');
-  const firstSheet = wb?.getElementsByTagName('sheet')[0];
-  const rid = firstSheet?.getAttribute('r:id') ?? firstSheet?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-  if (rid && rels) {
-    const rel = Array.from(rels.getElementsByTagName('Relationship')).find((r) => r.getAttribute('Id') === rid);
-    const target = rel?.getAttribute('Target');
+  const firstSheet = (xml('xl/workbook.xml') ?? '').match(/<sheet\b[^>]*>/)?.[0];
+  const rid = firstSheet ? attr(firstSheet, 'r:id') : null;
+  if (rid) {
+    const rel = [...(xml('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((t) => attr(t, 'Id') === rid);
+    const target = rel ? attr(rel, 'Target') : null;
     if (target) sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
   }
   const sheet = xml(sheetPath) ?? xml('xl/worksheets/sheet1.xml');
   if (!sheet) throw new Error('Nel file Excel non c’è nessun foglio.');
+  const data = sheet.match(/<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>/)?.[1] ?? '';
+
   const rows: string[][] = [];
-  for (const r of Array.from(sheet.getElementsByTagName('row'))) {
+  for (const r of data.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const line: string[] = [];
-    for (const c of Array.from(r.getElementsByTagName('c'))) {
-      const t = c.getAttribute('t');
-      const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
-      const value =
-        t === 's' ? (shared[Number(v)] ?? '') : t === 'inlineStr' ? Array.from(c.getElementsByTagName('t')).map((x) => x.textContent ?? '').join('') : v;
-      const ref = c.getAttribute('r');
+    for (const c of (r[1] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const tag = `<c${c[1]}>`;
+      const body = c[2] ?? '';
+      const t = attr(tag, 't');
+      const v = xmlText(body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '');
+      const value = t === 's' ? (shared[Number(v)] ?? '') : t === 'inlineStr' ? allText(body) : v;
+      const ref = attr(tag, 'r');
       const idx = ref ? colIndex(ref) : line.length;
       while (line.length < idx) line.push('');
       line[idx] = value;

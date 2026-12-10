@@ -1,13 +1,43 @@
 import { Ionicons } from '@expo/vector-icons';
-import { createElement, useEffect, useRef, useState } from 'react';
+import { requireOptionalNativeModule } from 'expo';
+import { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { isoDay, PAST_STATUSES, PAST_TYPE_LABELS } from '@/components/PastAttendanceModal';
 import { Button, colors, Muted, styles } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
-import { groupByEvent, ImportResult, interpretRows, readTable, templateCsv } from '@/lib/importAttendance';
+import { groupByEvent, ImportResult, interpretRows, readTableFromBytes, templateCsv } from '@/lib/importAttendance';
 import { errorMessage, supabase } from '@/lib/supabase';
 
 const SITE = 'mambapp.expo.app';
+
+/**
+ * La scelta dei file sul telefono richiede componenti nativi arrivati con la versione 1.1.0 degli store.
+ * Le app installate prima ricevono comunque questo codice (aggiornamento automatico): li controlliamo
+ * prima di usarli, cosi' su quelle app compare solo il messaggio "usa il sito o aggiorna l'app".
+ */
+const canPickFiles =
+  Platform.OS === 'web' || (!!requireOptionalNativeModule('ExpoDocumentPicker') && !!requireOptionalNativeModule('FileSystem'));
+
+/** Apre la scelta del file e ne legge i byte (telefono e web) */
+async function pickFile(): Promise<{ name: string; bytes: Uint8Array } | null> {
+  // caricati solo qui: sulle app vecchie questi moduli non esistono
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const DocumentPicker = require('expo-document-picker') as typeof import('expo-document-picker');
+  const res = await DocumentPicker.getDocumentAsync({
+    type:
+      Platform.OS === 'web'
+        ? ['.xlsx', '.csv', 'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        : '*/*',
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+  if (res.canceled || !res.assets?.length) return null;
+  const asset = res.assets[0];
+  if (asset.file) return { name: asset.name, bytes: new Uint8Array(await asset.file.arrayBuffer()) };
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { File } = require('expo-file-system') as typeof import('expo-file-system');
+  return { name: asset.name, bytes: new Uint8Array(await new File(asset.uri).arrayBuffer()) };
+}
 
 /** Admin/mister: presenze passate da un file Excel o CSV (solo dalla versione web) */
 export function ImportAttendanceModal({
@@ -42,7 +72,6 @@ function ImportForm({ teamId, onClose, onSaved }: { teamId: string; onClose: () 
   const [readError, setReadError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [finished, setFinished] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -75,15 +104,15 @@ function ImportForm({ teamId, onClose, onSaved }: { teamId: string; onClose: () 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    setFileName(file.name);
-    setResult(null);
-    setReadError(null);
-    setFinished(null);
+  async function chooseFile() {
     try {
-      const table = await readTable(file);
-      setResult(interpretRows(table, members, isoDay(new Date())));
+      const file = await pickFile();
+      if (!file) return;
+      setFileName(file.name);
+      setResult(null);
+      setReadError(null);
+      setFinished(null);
+      setResult(interpretRows(readTableFromBytes(file.name, file.bytes), members, isoDay(new Date())));
     } catch (e) {
       setReadError((e as Error).message);
     }
@@ -128,10 +157,10 @@ function ImportForm({ teamId, onClose, onSaved }: { teamId: string; onClose: () 
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4 }}>
-          {!isWeb ? (
+          {!canPickFiles ? (
             <Muted>
-              L’import da Excel si fa dal computer: apri {SITE} nel browser, entra con il tuo account e vai in Statistiche presenze → «Importa da
-              Excel».
+              Per importare un file dal telefono aggiorna MambApp dall’App Store o da Google Play. Intanto puoi farlo dal computer: apri {SITE} nel
+              browser, entra con il tuo account e vai in Statistiche presenze → «Importa da Excel».
             </Muted>
           ) : (
             <>
@@ -144,18 +173,12 @@ function ImportForm({ teamId, onClose, onSaved }: { teamId: string; onClose: () 
               <Muted style={{ fontSize: 13, marginBottom: 10 }}>
                 • Presenza: {PAST_STATUSES.map((s) => s.label).join(', ')} (anche P, AG, A, R)
               </Muted>
-              <Button title="Scarica il modello" icon="download-outline" variant="secondary" onPress={downloadTemplate} />
-              {createElement('input', {
-                ref: inputRef,
-                type: 'file',
-                accept: '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                style: { display: 'none' },
-                onChange: (e: { target: HTMLInputElement }) => {
-                  onFile(e.target.files?.[0]);
-                  e.target.value = '';
-                },
-              })}
-              <Button title={fileName ? 'Scegli un altro file' : 'Scegli il file (.xlsx o .csv)'} icon="folder-open-outline" onPress={() => inputRef.current?.click()} />
+              {isWeb ? (
+                <Button title="Scarica il modello" icon="download-outline" variant="secondary" onPress={downloadTemplate} />
+              ) : (
+                <Muted style={{ fontSize: 13, marginBottom: 6 }}>Il modello già pronto si scarica dal sito {SITE}.</Muted>
+              )}
+              <Button title={fileName ? 'Scegli un altro file' : 'Scegli il file (.xlsx o .csv)'} icon="folder-open-outline" onPress={chooseFile} />
               {fileName ? <Muted style={{ marginTop: 4 }}>File: {fileName}</Muted> : null}
               {readError ? <Text style={[styles.error, { marginTop: 8 }]}>{readError}</Text> : null}
 
@@ -193,7 +216,7 @@ function ImportForm({ teamId, onClose, onSaved }: { teamId: string; onClose: () 
             </>
           )}
         </ScrollView>
-        {isWeb && (
+        {canPickFiles && (
           <View style={{ padding: 16, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
             {finished ? (
               <Text style={{ color: finished.startsWith('Fatto') ? '#2E7D32' : colors.danger, marginBottom: 6, fontWeight: '600' }}>{finished}</Text>
