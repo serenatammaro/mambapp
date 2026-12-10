@@ -331,6 +331,18 @@ await as(p2, `update announcements set body='scritto da altri' where id=$1`, [po
 await as(admin, `update announcements set body='scritto da admin' where id=$1`, [post]);
 ok((await db.query(`select body from announcements where id=$1`, [post])).rows[0].body === 'Arrivo 20 minuti dopo', "né altri né l'admin modificano messaggi altrui");
 ok(!!(await denied(p1, `update announcements set created_by=$1 where id=$2`, [p2, post])), "non si può cambiare l'autore");
+// reazioni
+await as(p2, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍'),($1,$2,'❤️')`, [post, p2]);
+ok((await count(p1, `select count(*)::int c from announcement_reactions`)) === 2, 'i membri vedono le reazioni');
+ok((await count(outsider, `select count(*)::int c from announcement_reactions`)) === 0, 'esterno non vede le reazioni');
+ok(!!(await denied(p1, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, p2])), 'non si reagisce a nome di altri');
+ok(!!(await denied(outsider, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, outsider])), 'esterno non reagisce');
+ok(!!(await denied(p1, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'🍕')`, [post, p1])), 'solo le reazioni previste');
+ok(!!(await denied(p2, `insert into announcement_reactions (announcement_id,user_id,emoji) values ($1,$2,'👍')`, [post, p2])), 'la stessa reazione una volta sola');
+await as(p1, `delete from announcement_reactions where user_id=$1`, [p2]);
+ok((await db.query(`select count(*)::int c from announcement_reactions`)).rows[0].c === 2, 'non si tolgono reazioni altrui');
+await as(p2, `delete from announcement_reactions where announcement_id=$1 and user_id=$2 and emoji='❤️'`, [post, p2]);
+ok((await db.query(`select count(*)::int c from announcement_reactions`)).rows[0].c === 1, 'si toglie la propria reazione');
 await as(p2, `delete from announcements where id=$1`, [post]);
 ok((await db.query(`select count(*)::int c from announcements`)).rows[0].c === 1, 'non si cancellano i messaggi altrui');
 await as(admin, `delete from announcements where id=$1`, [post]);

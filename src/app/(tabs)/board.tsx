@@ -13,6 +13,15 @@ import { Announcement } from '@/lib/types';
 
 type Period = 'all' | 'week' | 'month' | 'custom';
 
+/** Reazioni disponibili ai messaggi della bacheca (le stesse della migrazione 026) */
+const EMOJIS = ['👍', '❤️', '😂', '❌'] as const;
+interface Reaction {
+  announcement_id: string;
+  user_id: string;
+  emoji: string;
+  profile?: { username: string } | null;
+}
+
 /** minuscole e senza accenti, per cercare "perche" e trovare "perché" */
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -38,13 +47,59 @@ export default function BoardScreen() {
       unwrap(
         await supabase
           .from('announcements')
-          .select('*, profile:profiles(username)')
+          .select('*, profile:profiles!announcements_created_by_fkey(username)')
           .eq('team_id', team.id)
           .order('created_at', { ascending: false })
           .limit(500),
       ) as Announcement[],
     [team.id],
   );
+
+  // reazioni: caricate a parte; al tocco si aggiornano subito (in attesa della conferma del server)
+  const { data: fetchedReactions, reload: reloadReactions } = useData(async () => {
+    const { data: rows } = await supabase
+      .from('announcement_reactions')
+      .select('announcement_id, user_id, emoji, announcement:announcements!inner(team_id)')
+      .eq('announcement.team_id', team.id);
+    // se la tabella delle reazioni non c'e', la bacheca funziona senza reazioni
+    const list = (rows as unknown as Reaction[] | null) ?? [];
+    // nomi di chi ha reagito (per il tocco lungo)
+    const ids = [...new Set(list.map((r) => r.user_id))];
+    const { data: people } = ids.length ? await supabase.from('profiles').select('id, username').in('id', ids) : { data: [] };
+    const names = new Map(((people as { id: string; username: string }[] | null) ?? []).map((p) => [p.id, p.username]));
+    return list.map(({ announcement_id, user_id, emoji }) => ({
+      announcement_id,
+      user_id,
+      emoji,
+      profile: names.has(user_id) ? { username: names.get(user_id)! } : null,
+    }));
+  }, [team.id, data]);
+  // modifiche in corso: chiave "messaggio|emoji" -> true (messa) / false (tolta)
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const me = membership.user_id;
+  const rkey = (announcementId: string, emoji: string) => `${announcementId}|${emoji}`;
+  const reactions: Reaction[] = [
+    ...(fetchedReactions ?? []).filter((r) => !(r.user_id === me && pending[rkey(r.announcement_id, r.emoji)] === false)),
+    ...Object.entries(pending)
+      .filter(([k, on]) => on && !(fetchedReactions ?? []).some((r) => r.user_id === me && rkey(r.announcement_id, r.emoji) === k))
+      .map(([k]) => ({ announcement_id: k.split('|')[0], user_id: me, emoji: k.split('|')[1] })),
+  ];
+
+  async function toggleReaction(announcementId: string, emoji: string) {
+    const k = rkey(announcementId, emoji);
+    const mine = reactions.some((r) => r.announcement_id === announcementId && r.user_id === me && r.emoji === emoji);
+    setPending((p) => ({ ...p, [k]: !mine }));
+    const { error } = mine
+      ? await supabase.from('announcement_reactions').delete().eq('announcement_id', announcementId).eq('user_id', me).eq('emoji', emoji)
+      : await supabase.from('announcement_reactions').insert({ announcement_id: announcementId, user_id: me, emoji });
+    await reloadReactions();
+    setPending((p) => {
+      const next = { ...p };
+      delete next[k];
+      return next;
+    });
+    if (error) showMessage('Reazione non salvata', errorMessage(error));
+  }
 
   const all = data ?? [];
   // autori presenti in bacheca, in ordine alfabetico
@@ -190,6 +245,9 @@ export default function BoardScreen() {
             isAuthor={a.created_by === membership.user_id}
             canDelete={perms.isAdmin || a.created_by === membership.user_id}
             onChanged={reload}
+            reactions={reactions.filter((r) => r.announcement_id === a.id)}
+            myId={membership.user_id}
+            onReact={(emoji) => toggleReaction(a.id, emoji)}
           />
         ))
       )}
@@ -203,12 +261,19 @@ function AnnouncementCard({
   isAuthor,
   canDelete,
   onChanged,
+  reactions,
+  myId,
+  onReact,
 }: {
   announcement: Announcement;
   isAuthor: boolean;
   canDelete: boolean;
   onChanged: () => void;
+  reactions: Reaction[];
+  myId: string;
+  onReact: (emoji: string) => void;
 }) {
+  const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(a.title);
   const [body, setBody] = useState(a.body);
@@ -261,6 +326,41 @@ function AnnouncementCard({
         {a.profile?.username ?? 'Squadra'} · {formatDateTime(a.created_at)}
         {a.edited_at ? ' · modificato' : ''}
       </Muted>
+      {/* reazioni: tocco = metti/togli, tocco lungo = chi ha reagito */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+        {EMOJIS.map((emoji) => {
+          const who = reactions.filter((r) => r.emoji === emoji);
+          const mine = who.some((r) => r.user_id === myId);
+          return (
+            <Pressable
+              key={emoji}
+              onPress={() => onReact(emoji)}
+              onLongPress={() =>
+                who.length &&
+                showMessage(emoji, who.map((r) => (r.user_id === myId ? 'Tu' : (r.profile?.username ?? 'Ex membro'))).join('\n'))
+              }
+              accessibilityRole="button"
+              accessibilityState={{ selected: mine }}
+              accessibilityLabel={`${emoji} ${who.length}`}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingVertical: 4,
+                paddingHorizontal: 10,
+                borderRadius: 14,
+                borderWidth: 1.5,
+                borderColor: mine ? theme.primary : colors.border,
+                backgroundColor: mine ? theme.primaryLight : colors.card,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 15 }}>{emoji}</Text>
+              {who.length > 0 && <Text style={{ color: mine ? theme.primary : colors.muted, fontWeight: '600' }}>{who.length}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
       {(isAuthor || canDelete) && (
         <View style={[styles.row, { gap: 8, justifyContent: 'flex-end', marginTop: 8 }]}>
           {isAuthor && <Button small title="Modifica" icon="create-outline" variant="secondary" onPress={() => setEditing(true)} />}

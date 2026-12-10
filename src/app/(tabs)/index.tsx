@@ -25,7 +25,7 @@ export default function HomeScreen() {
     const [events, fines, news, pending, squad] = await Promise.all([
       supabase.from('events').select('*').eq('team_id', team.id).gte('starts_at', now).order('starts_at').limit(3),
       supabase.from('fines').select('amount, paid, due_date, prepaid_amount').eq('team_id', team.id).eq('user_id', userId),
-      supabase.from('announcements').select('*, profile:profiles(username)').eq('team_id', team.id).order('created_at', { ascending: false }).limit(1),
+      supabase.from('announcements').select('*, profile:profiles!announcements_created_by_fkey(username)').eq('team_id', team.id).order('created_at', { ascending: false }).limit(1),
       perms.canManageTeam
         ? supabase.from('team_members').select('user_id', { count: 'exact', head: true }).eq('team_id', team.id).eq('status', 'pending')
         : Promise.resolve({ count: 0 }),
