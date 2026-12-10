@@ -50,8 +50,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="roster" options={{ title: 'Rosa', tabBarIcon: tabIcon('people-outline') }} />
       <Tabs.Screen name="board" options={{ title: 'Bacheca', tabBarIcon: tabIcon('megaphone-outline') }} />
     </Tabs>
-    {/* a Natale Babbo Natale o una renna si affacciano ogni tanto sopra la barra in basso */}
-    <XmasVisitor bottom={insets.bottom + 62} />
+    {/* durante il Secret Santa Babbo Natale o una renna si affacciano ogni tanto sopra la barra in basso */}
+    <XmasVisitor key={current?.team_id} teamId={current?.team_id} bottom={insets.bottom + 62} />
     </View>
   );
 }
