@@ -215,13 +215,22 @@ export default function FinesScreen() {
             view === 'mine'
               ? [
                   { label: 'Totale da pagare', amount: visibleDue, color: colors.danger },
-                  { label: 'Totale già pagato', amount: visiblePaid, color: theme.primary },
+                  { label: 'Totale multe pagate', amount: visiblePaid, color: theme.primary },
+                  // soldi lasciati in anticipo e non ancora usati per le multe
+                  ...(myCredit ? [{ label: 'Anticipo non ancora usato', amount: Number(myCredit.credit), color: colors.text }] : []),
                 ]
               : view === 'late'
                 ? [{ label: 'Totale da incassare (in ritardo)', amount: visibleDue, color: colors.danger }]
                 : [
                     { label: 'Totale incassato', amount: visiblePaid, color: theme.primary },
                     { label: 'Totale da incassare', amount: visibleDue, color: colors.danger },
+                    ...(person
+                      ? personCredit
+                        ? [{ label: 'Anticipo non ancora usato', amount: Number(personCredit.credit), color: colors.text }]
+                        : []
+                      : totalCredit > 0
+                        ? [{ label: 'Anticipi non ancora usati', amount: totalCredit, color: colors.text }]
+                        : []),
                   ]
           }
           person={view !== 'mine' && person ? people.find(([k]) => k === person)?.[1] : undefined}

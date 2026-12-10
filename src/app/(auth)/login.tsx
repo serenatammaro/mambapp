@@ -46,6 +46,11 @@ export default function LoginScreen() {
           onSubmitEditing={handleLogin}
         />
         <Button title="Accedi" onPress={handleLogin} loading={loading} />
+        <View style={{ alignItems: 'center', marginTop: 12 }}>
+          <Link href="/forgot">
+            <Text style={{ color: theme.primary, fontWeight: '600' }}>Password dimenticata?</Text>
+          </Link>
+        </View>
         <View style={{ alignItems: 'center', marginTop: 16 }}>
           <Link href="/register">
             <Text style={{ color: theme.primary, fontWeight: '600' }}>Non hai un account? Registrati</Text>
