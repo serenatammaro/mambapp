@@ -5,7 +5,7 @@ import { useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import * as Linking from 'expo-linking';
 import { Platform, View } from 'react-native';
-import { cleanIban, formatIban, handleFrom, isValidHandle, paypalUrl, revolutUrl } from '@/lib/payments';
+import { cleanIban, formatIban, handleFrom, isOtherPaypalLink, isValidHandle, paypalUrl, revolutUrl } from '@/lib/payments';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { FinePaymentInfo } from '@/lib/types';
 
@@ -31,6 +31,19 @@ function Form({ teamId, initial }: { teamId: string; initial: FinePaymentInfo | 
   const [saving, setSaving] = useState(false);
 
   async function save() {
+    // una raccolta PayPal (paypal.com/pool/...) funziona come "Altro link", senza importo automatico
+    if (isOtherPaypalLink(paypal)) {
+      if (otherUrl.trim() && otherUrl.trim() !== paypal.trim())
+        return showMessage(
+          'Questo non è un link PayPal.me',
+          'È un link a una raccolta PayPal: mettilo in «Altro link» (ora è occupato da un altro link) oppure usa il tuo link PayPal.me.',
+        );
+      return saveWith('', paypal.trim(), otherLabel.trim() || 'PayPal');
+    }
+    return saveWith(paypal, otherUrl, otherLabel);
+  }
+
+  async function saveWith(paypal: string, otherUrl: string, otherLabel: string) {
     const pp = handleFrom(paypal);
     const rv = handleFrom(revolut);
     const ib = cleanIban(iban);
@@ -59,7 +72,12 @@ function Form({ teamId, initial }: { teamId: string; initial: FinePaymentInfo | 
     });
     setSaving(false);
     if (error) return showMessage('Errore', errorMessage(error));
-    showMessage('Salvato', 'Ora chi deve pagare vede i pulsanti per pagarti.');
+    showMessage(
+      'Salvato',
+      isOtherPaypalLink(otherUrl)
+        ? 'Il link PayPal è una raccolta: l’ho messo in «Altro link», con il pulsante «Paga con PayPal». Chi paga dovrà scrivere l’importo a mano.'
+        : 'Ora chi deve pagare vede i pulsanti per pagarti.',
+    );
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/fines');
   }

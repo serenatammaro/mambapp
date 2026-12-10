@@ -16,13 +16,19 @@ export function handleFrom(text: string): string {
     .split('/')
     .filter(Boolean);
   if (!parts.length) return '';
+  const isDomain = parts.length > 1 || /^(www\.)?(paypal|revolut|py)\./i.test(parts[0]);
   // senza dominio davanti: e' gia' il nome
-  if (!/\.(me|com|it)$/i.test(parts[0])) return parts[0].replace(/^@/, '');
+  if (!isDomain) return parts[0].replace(/^@/, '');
+  // paypal.me/Nome, revolut.me/nome
+  if (/^(www\.)?(paypal|revolut)\.me$/i.test(parts[0])) return (parts[1] ?? '').replace(/^@/, '');
   // paypal.com/paypalme/Nome (anche con il paese in mezzo), revolut.com/pay/nome
   const marker = parts.findIndex((p) => /^(paypalme|pay)$/i.test(p));
-  const name = marker >= 0 ? parts[marker + 1] : parts[1];
-  return (name ?? '').replace(/^@/, '');
+  // altri link (raccolte "pool", QR code, link brevi): non contengono il nome del profilo
+  return marker >= 0 ? (parts[marker + 1] ?? '').replace(/^@/, '') : '';
 }
+
+/** Link PayPal che non e' un profilo PayPal.me (es. una raccolta paypal.com/pool/...) */
+export const isOtherPaypalLink = (text: string) => /(^|\/\/|\.)(paypal\.com|py\.pl)\//i.test(text.trim()) && !handleFrom(text);
 
 /** vero se sembra un nome valido (non un dominio o un'email) */
 export const isValidHandle = (h: string) => /^[A-Za-z0-9._-]{1,64}$/.test(h) && !/\.(me|com|it)$/i.test(h);
