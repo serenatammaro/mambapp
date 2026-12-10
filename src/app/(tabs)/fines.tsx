@@ -19,7 +19,8 @@ import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { formatDate, formatEuro, isFineOverdue } from '@/lib/format';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Fine } from '@/lib/types';
+import { Fine, FineCredit } from '@/lib/types';
+import { CreditCard } from '@/components/FineCredit';
 import { useTheme } from '@/hooks/useTheme';
 
 type View_ = 'mine' | 'all' | 'late' | 'summary';
@@ -27,7 +28,11 @@ type View_ = 'mine' | 'all' | 'late' | 'summary';
 /** Chiave della persona multata (le multe di utenti eliminati sono "Ex membro") */
 const personKey = (f: Fine) => f.user_id ?? 'ex';
 const personName = (f: Fine) => f.profile?.username ?? 'Ex membro';
-const sum = (fines: Fine[]) => fines.reduce((s, f) => s + Number(f.amount), 0);
+// quanto resta da pagare e quanto e' gia' entrato in cassa (anche la parte scalata dall'anticipo)
+const dueOf = (f: Fine) => (f.paid ? 0 : Number(f.amount) - Number(f.prepaid_amount ?? 0));
+const paidOf = (f: Fine) => (f.paid ? Number(f.amount) : Number(f.prepaid_amount ?? 0));
+const sumDue = (fines: Fine[]) => fines.reduce((s, f) => s + dueOf(f), 0);
+const sumPaid = (fines: Fine[]) => fines.reduce((s, f) => s + paidOf(f), 0);
 
 export default function FinesScreen() {
   const theme = useTheme();
@@ -36,31 +41,39 @@ export default function FinesScreen() {
   // filtro per giocatore (Tutte, In ritardo, Riepilogo); null = tutti
   const [person, setPerson] = useState<string | null>(null);
 
-  const { data: fines, loading, refreshing, reload } = useData(
-    async () =>
-      unwrap(
-        await supabase
-          .from('fines')
-          .select('*, profile:profiles!fines_user_id_fkey(username)')
-          .eq('team_id', team.id)
-          .order('fine_date', { ascending: false })
-          .order('created_at', { ascending: false }),
-      ) as Fine[],
-    [team.id],
-  );
+  const { data, loading, refreshing, reload } = useData(async () => {
+    const [fines, credits] = await Promise.all([
+      supabase
+        .from('fines')
+        .select('*, profile:profiles!fines_user_id_fkey(username)')
+        .eq('team_id', team.id)
+        .order('fine_date', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabase.rpc('fine_credits', { p_team: team.id }),
+    ]);
+    // se la migrazione degli anticipi non c'e' ancora, si va avanti senza crediti
+    return { fines: unwrap(fines) as Fine[], credits: ((credits.data as FineCredit[] | null) ?? []) };
+  }, [team.id]);
 
-  const list = fines ?? [];
-  const totalDue = list.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount), 0);
+  const list = data?.fines ?? [];
+  const credits = data?.credits ?? [];
+  const creditOf = (userId: string | null) => credits.find((c) => c.user_id === userId);
+  const myCredit = creditOf(membership.user_id);
+  const totalDue = sumDue(list);
   const overdue = list.filter(isFineOverdue);
-  const totalOverdue = overdue.reduce((s, f) => s + Number(f.amount), 0);
-  const totalPaid = list.filter((f) => f.paid).reduce((s, f) => s + Number(f.amount), 0);
+  const totalOverdue = sumDue(overdue);
+  const totalPaid = sumPaid(list);
+  const totalCredit = credits.reduce((s, c) => s + Number(c.credit), 0);
   // persone con almeno una multa, in ordine alfabetico, per il filtro
-  const people = [...new Map(list.map((f) => [personKey(f), personName(f)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const people = [
+    ...new Map([...list.map((f) => [personKey(f), personName(f)] as const), ...credits.map((c) => [c.user_id, c.username] as const)]).entries(),
+  ].sort((a, b) => a[1].localeCompare(b[1]));
+  const personCredit = view !== 'mine' && person ? creditOf(person) : undefined;
   const byPerson = (fines: Fine[]) => (person ? fines.filter((f) => personKey(f) === person) : fines);
   const visible =
     view === 'mine' ? list.filter((f) => f.user_id === membership.user_id) : view === 'late' ? byPerson(overdue) : byPerson(list);
-  const visiblePaid = sum(visible.filter((f) => f.paid));
-  const visibleDue = sum(visible.filter((f) => !f.paid));
+  const visiblePaid = sumPaid(visible);
+  const visibleDue = sumDue(visible);
 
   async function togglePaid(f: Fine) {
     const { error } = await supabase
@@ -89,6 +102,9 @@ export default function FinesScreen() {
         <Card style={{ flex: 1, marginBottom: 0 }}>
           <Muted>In cassa</Muted>
           <Text style={[styles.cardTitle, { color: theme.primary, fontSize: 20 }]}>{formatEuro(totalPaid)}</Text>
+          {perms.canManageFines && totalCredit > 0 && (
+            <Muted style={{ fontSize: 12 }}>+ anticipi da usare {formatEuro(totalCredit)}</Muted>
+          )}
         </Card>
       </View>
 
@@ -101,6 +117,9 @@ export default function FinesScreen() {
             <Button title="Tariffario" icon="list" variant="secondary" onPress={() => router.push('/fine/rules')} />
           </View>
         </View>
+      )}
+      {perms.canManageFines && (
+        <Button title="Anticipo multe" icon="wallet-outline" variant="secondary" onPress={() => router.push('/fine/advance')} />
       )}
       {!perms.canManageFines && (
         <Button title="Vedi tariffario" icon="list" variant="ghost" onPress={() => router.push('/fine/rules')} />
@@ -142,10 +161,17 @@ export default function FinesScreen() {
         </ScrollView>
       )}
 
+      {!loading && view === 'mine' && myCredit && Number(myCredit.credit) > 0 && (
+        <CreditCard credit={Number(myCredit.credit)} advanced={Number(myCredit.advanced)} />
+      )}
+      {!loading && personCredit && Number(personCredit.credit) > 0 && view !== 'summary' && (
+        <CreditCard credit={Number(personCredit.credit)} advanced={Number(personCredit.advanced)} name={personCredit.username} />
+      )}
+
       {loading ? (
         <Loading />
       ) : view === 'summary' ? (
-        <Summary fines={visible} />
+        <Summary fines={visible} credits={person ? credits.filter((c) => c.user_id === person) : credits} />
       ) : visible.length === 0 ? (
         <Empty text="Nessuna multa" icon="happy-outline" />
       ) : (
@@ -166,6 +192,13 @@ export default function FinesScreen() {
                 tone={f.paid ? 'success' : isFineOverdue(f) ? 'danger' : 'warning'}
               />
             </View>
+            {Number(f.prepaid_amount) > 0 && (
+              <Muted style={{ marginTop: 4, fontSize: 12 }}>
+                {f.paid && Number(f.prepaid_amount) >= Number(f.amount)
+                  ? 'Pagata con l’anticipo'
+                  : `${formatEuro(f.prepaid_amount)} scalati dall’anticipo${f.paid ? '' : ` · restano ${formatEuro(dueOf(f))}`}`}
+              </Muted>
+            )}
             {perms.canManageFines && (
               <View style={[styles.row, { gap: 8, marginTop: 10 }]}>
                 <Button small title={f.paid ? 'Segna da pagare' : 'Segna pagata'} variant="secondary" onPress={() => togglePaid(f)} />
@@ -213,14 +246,19 @@ function Totals({ rows, person }: { rows: { label: string; amount: number; color
   );
 }
 
-function Summary({ fines }: { fines: Fine[] }) {
+function Summary({ fines, credits }: { fines: Fine[]; credits: FineCredit[] }) {
   const theme = useTheme();
-  const byUser = new Map<string, { name: string; due: number; paid: number }>();
+  const byUser = new Map<string, { name: string; due: number; paid: number; credit: number }>();
   for (const f of fines) {
-    const row = byUser.get(personKey(f)) ?? { name: personName(f), due: 0, paid: 0 };
-    if (f.paid) row.paid += Number(f.amount);
-    else row.due += Number(f.amount);
+    const row = byUser.get(personKey(f)) ?? { name: personName(f), due: 0, paid: 0, credit: 0 };
+    row.due += dueOf(f);
+    row.paid += paidOf(f);
     byUser.set(personKey(f), row);
+  }
+  for (const c of credits) {
+    const row = byUser.get(c.user_id) ?? { name: c.username, due: 0, paid: 0, credit: 0 };
+    row.credit = Number(c.credit);
+    byUser.set(c.user_id, row);
   }
   const rows = [...byUser.values()].sort((a, b) => b.due - a.due);
   if (!rows.length) return <Empty text="Nessuna multa registrata" />;
@@ -232,7 +270,10 @@ function Summary({ fines }: { fines: Fine[] }) {
             <Text style={[styles.cardTitle, { flex: 1, marginRight: 8 }]}>{r.name}</Text>
             <Text style={[styles.cardTitle, { color: r.due > 0 ? colors.danger : theme.primary }]}>{formatEuro(r.due)}</Text>
           </View>
-          <Muted>Già pagato: {formatEuro(r.paid)}</Muted>
+          <Muted>
+            Già pagato: {formatEuro(r.paid)}
+            {r.credit > 0 ? ` · anticipo da usare: ${formatEuro(r.credit)}` : ''}
+          </Muted>
         </Card>
       ))}
     </>

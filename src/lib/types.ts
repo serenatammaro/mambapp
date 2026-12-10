@@ -64,8 +64,20 @@ export interface Fine {
   /** scadenza del pagamento (YYYY-MM-DD) */
   due_date: string;
   paid_at: string | null;
+  /** parte della multa pagata con l'anticipo */
+  prepaid_amount: number;
   created_at: string;
   profile?: Pick<Profile, 'username'>;
+}
+
+/** Credito di anticipo di una persona (risultato di fine_credits) */
+export interface FineCredit {
+  user_id: string;
+  username: string;
+  /** ancora da usare */
+  credit: number;
+  /** versato in tutto (meno le restituzioni) */
+  advanced: number;
 }
 
 export interface TeamEvent {

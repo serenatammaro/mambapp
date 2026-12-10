@@ -241,6 +241,39 @@ ok(!!(await denied(admin, `select send_reminders()`)), 'i promemoria li invia so
 await db.query(`delete from events where id = any($1)`, [[evSoon, evSocial, evFar, evConvoked]]);
 await db.query(`delete from fines where id = any($1)`, [[fDefault.id, fSoon.id, fPaidSoon.id]]);
 
+// --- anticipo multe ---
+{
+  const credit = async (u) => Number((await db.query(`select fine_credit($1,$2) c`, [team, u])).rows[0].c);
+  const mk = async (amount) => (await as(esattore, `insert into fines (team_id,user_id,reason,amount,created_by) values ($1,$2,'Anticipo test',$3,$4) returning id, paid, prepaid_amount`, [team, p2, amount, esattore])).rows[0];
+  await db.query(`delete from fines where user_id=$1`, [p2]);
+  ok(!!(await denied(p1, `select fine_add_advance($1,$2,10)`, [team, p2])), "solo l'esattore registra un anticipo");
+  ok(!!(await denied(esattore, `insert into fine_advances (team_id,user_id,amount) values ($1,$2,5)`, [team, p2])), 'anticipi solo tramite funzione');
+  const old = await mk(3); // multa gia' da pagare prima dell'anticipo
+  ok(Number((await as(esattore, `select fine_add_advance($1,$2,10,'contanti') c`, [team, p2])).rows[0].c) === 7, "l'anticipo paga subito le multe già da pagare");
+  ok((await db.query(`select paid from fines where id=$1`, [old.id])).rows[0].paid === true, 'multa vecchia pagata con l’anticipo');
+  const f1 = await mk(5);
+  ok(f1.paid === true && Number(f1.prepaid_amount) === 5, 'multa nuova coperta: pagata da sola');
+  const f2 = await mk(4);
+  ok(f2.paid === false && Number(f2.prepaid_amount) === 2, 'credito che non basta: scalata la parte disponibile, resto da pagare');
+  ok((await credit(p2)) === 0, 'credito esaurito');
+  const note = (await db.query(`select body from notifications where data->>'fine_id'=$1`, [f1.id])).rows[0].body;
+  ok(/anticipo/.test(note), 'la notifica della multa dice che è pagata con l’anticipo');
+  await as(esattore, `delete from fines where id=$1`, [f1.id]);
+  ok((await credit(p2)) === 5, 'multa eliminata: il credito torna');
+  await as(esattore, `update fines set paid=false, paid_at=null where id=$1`, [old.id]);
+  ok((await credit(p2)) === 8, '"segna da pagare": lo scalato torna nel credito');
+  ok(!!(await denied(esattore, `select fine_add_advance($1,$2,-9)`, [team, p2])), 'non si restituisce più del credito');
+  await as(esattore, `select fine_add_advance($1,$2,-8)`, [team, p2]);
+  ok((await credit(p2)) === 0, 'restituzione dell’anticipo');
+  ok((await count(p2, `select count(*)::int c from fine_advances`)) === 2, 'la persona vede i propri anticipi');
+  ok((await count(p1, `select count(*)::int c from fine_advances`)) === 0, 'gli altri non vedono gli anticipi');
+  ok((await as(p1, `select * from fine_credits($1)`, [team])).rows.length === 0, 'crediti altrui nascosti');
+  ok((await as(esattore, `select * from fine_credits($1)`, [team])).rows.length === 1, "l'esattore vede i crediti");
+  ok((await count(p2, `select count(*)::int c from notifications where title='Anticipo multe'`)) === 2, 'notifica di anticipo e restituzione');
+  await db.query(`delete from fines where user_id=$1`, [p2]);
+  await db.query(`delete from fine_advances where user_id=$1`, [p2]);
+}
+
 // --- tipi evento, ritiri, eventi pubblici e vetrina ---
 const evOld = (await db.query(`select types, is_public from events where id=$1`, [ev])).rows[0];
 ok(evOld.types[0] === 'match' && evOld.is_public === true, 'evento creato col vecchio formato: convertito, partita pubblica');

@@ -24,7 +24,7 @@ export default function HomeScreen() {
     const now = new Date().toISOString();
     const [events, fines, news, pending, squad] = await Promise.all([
       supabase.from('events').select('*').eq('team_id', team.id).gte('starts_at', now).order('starts_at').limit(3),
-      supabase.from('fines').select('amount, paid, due_date').eq('team_id', team.id).eq('user_id', userId),
+      supabase.from('fines').select('amount, paid, due_date, prepaid_amount').eq('team_id', team.id).eq('user_id', userId),
       supabase.from('announcements').select('*, profile:profiles(username)').eq('team_id', team.id).order('created_at', { ascending: false }).limit(1),
       perms.canManageTeam
         ? supabase.from('team_members').select('user_id', { count: 'exact', head: true }).eq('team_id', team.id).eq('status', 'pending')
@@ -37,11 +37,11 @@ export default function HomeScreen() {
           await supabase.from('event_attendance').select('event_id, response').eq('user_id', userId).in('event_id', evs.map((e) => e.id)),
         ) as Pick<Attendance, 'event_id' | 'response'>[])
       : [];
-    const myFines = unwrap(fines) as Pick<Fine, 'amount' | 'paid' | 'due_date'>[];
+    const myFines = unwrap(fines) as Pick<Fine, 'amount' | 'paid' | 'due_date' | 'prepaid_amount'>[];
     return {
       events: evs,
       responses: Object.fromEntries(att.map((a) => [a.event_id, a.response])),
-      due: myFines.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount), 0),
+      due: myFines.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount) - Number(f.prepaid_amount ?? 0), 0),
       overdue: myFines.filter(isFineOverdue).length,
       lastNews: (unwrap(news) as Announcement[])[0],
       pendingCount: pending.count ?? 0,

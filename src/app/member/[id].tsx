@@ -31,7 +31,7 @@ export default function MemberScreen() {
   if (loading) return <Loading />;
   if (!data?.member) return <Muted style={{ padding: 20 }}>Giocatore non trovato</Muted>;
   const m = data.member;
-  const due = data.fines.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount), 0);
+  const due = data.fines.filter((f) => !f.paid).reduce((s, f) => s + Number(f.amount) - Number(f.prepaid_amount ?? 0), 0);
 
   async function removeFromTeam() {
     const msg = isMe ? 'Uscirai dalla squadra.' : `${m.profile?.username} verrà rimosso dalla squadra.`;
