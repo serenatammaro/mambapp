@@ -553,6 +553,8 @@ console.log('\n— Secret Santa —');
   ok((await count(out, `select count(*)::int c from secret_santa_assignments`)) === 0, 'chi è fuori squadra non vede nulla');
   ok((await count(a, `select count(*)::int c from notifications where type='santa'`)) >= 1, 'notifica del sorteggio a chi ha l\'app');
   const push = (await db.query(`select body::text t from net.calls order by id desc limit 50`)).rows.map((r) => r.t).join(' ');
+  const santaTitles = (await db.query(`select distinct n.title, t.name from notifications n join teams t on t.id = n.team_id where n.type = 'santa'`)).rows;
+  ok(santaTitles.length > 0 && santaTitles.every((r) => r.title === 'Secret Santa · ' + r.name), 'le notifiche del Secret Santa dicono la squadra');
   ok(!/Zia Rita|ali|bea|cate/.test(push.replace(/santa_id[^,}]*/g, '')), 'le notifiche non rivelano nomi');
 
   ok((await count(c, `select count(*)::int c from secret_santa_wishes`)) === 2, 'i partecipanti vedono tutte le liste dei desideri');
