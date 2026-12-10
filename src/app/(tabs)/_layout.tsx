@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, HeaderIcon } from '@/components/ui';
+import { XmasVisitor } from '@/components/XmasVisitor';
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { supabase } from '@/lib/supabase';
@@ -20,6 +22,7 @@ export default function TabsLayout() {
   const theme = useTheme();
   const { current } = useTeam();
   const unread = useUnreadCount();
+  const insets = useSafeAreaInsets();
 
   const headerRight = () => (
     <View style={{ flexDirection: 'row', marginRight: 8 }}>
@@ -30,6 +33,7 @@ export default function TabsLayout() {
   );
 
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: theme.primary,
@@ -46,6 +50,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="roster" options={{ title: 'Rosa', tabBarIcon: tabIcon('people-outline') }} />
       <Tabs.Screen name="board" options={{ title: 'Bacheca', tabBarIcon: tabIcon('megaphone-outline') }} />
     </Tabs>
+    {/* a Natale Babbo Natale o una renna si affacciano ogni tanto sopra la barra in basso */}
+    <XmasVisitor bottom={insets.bottom + 62} />
+    </View>
   );
 }
 
