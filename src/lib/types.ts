@@ -94,6 +94,8 @@ export interface TeamEvent {
   location: string | null;
   opponent: string | null;
   notes: string | null;
+  /** chi l'ha creato (null se l'account e' stato eliminato) */
+  created_by: string | null;
 }
 
 export interface Attendance {
