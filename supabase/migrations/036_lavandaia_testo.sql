@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Migrazione 036 - Lavandaia: nuovo testo del promemoria nella notifica
 --   "Tocca a te, sei di turno per il bucato della squadra! Ricordati di
---   usare l'ammorbidente al prezioso ibisco. È fondamentale! Ritira le
+--   usare l'ammorbidente al prezioso ibisco. Ritira le
 --   divise ... e riconsegnale ..." (il promemoria subito dopo il saluto).
 -- Esegui una volta nel SQL Editor (dopo la 035). Non cancella dati.
 -- =====================================================================
@@ -50,7 +50,7 @@ begin
   returning id into v_id;
 
   select name into v_team_name from teams where id = p_team;
-  v_note := coalesce(nullif(btrim(s.note), ''), 'Ricordati di usare l''ammorbidente al prezioso ibisco. È fondamentale!');
+  v_note := coalesce(nullif(btrim(s.note), ''), 'Ricordati di usare l''ammorbidente al prezioso ibisco.');
   insert into notifications (user_id, team_id, type, title, body, data)
   values (v_user, p_team, 'laundry', 'Lavandaia · ' || coalesce(v_team_name, 'squadra'),
           'Tocca a te, sei di turno per il bucato della squadra! ' || v_note || ' Ritira le divise '

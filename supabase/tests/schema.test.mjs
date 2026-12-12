@@ -879,7 +879,7 @@ console.log('\n— Secret Santa —');
   let d = await draws();
   ok(d.length === 1 && d[0].p === '2026-12-18' && d[0].r === '2026-12-22', 'ritiro venerdì 18, riconsegna martedì 22');
   const notif = (await db.query(`select title, body, data from notifications where user_id=$1 and type='laundry'`, [d[0].user_id])).rows[0];
-  ok(!!notif && notif.body.includes('venerdì 18/12') && notif.body.includes('martedì 22/12') && notif.body.startsWith('Tocca a te, sei di turno per il bucato della squadra! Ricordati di usare l’ammorbidente al prezioso ibisco. È fondamentale!'.replace('’', "'")) && notif.title === 'Lavandaia · Lavanderia',
+  ok(!!notif && notif.body.includes('venerdì 18/12') && notif.body.includes('martedì 22/12') && notif.body.startsWith('Tocca a te, sei di turno per il bucato della squadra! Ricordati di usare l’ammorbidente al prezioso ibisco.'.replace('’', "'")) && notif.title === 'Lavandaia · Lavanderia',
     'notifica alla lavandaia con i giorni e il promemoria dell\'ammorbidente');
   await setNow('2026-12-18 10:05+01');
   ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'negli altri giorni non estrae');
