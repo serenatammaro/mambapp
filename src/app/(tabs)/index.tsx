@@ -10,6 +10,7 @@ import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useFeature } from '@/lib/plans';
+import { currentDraw, formatLaundryDay, LaundryDraw } from '@/lib/laundry';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -24,7 +25,7 @@ export default function HomeScreen() {
 
   const { data, refreshing, reload } = useData(async () => {
     const now = new Date().toISOString();
-    const [events, fines, news, pending, squad] = await Promise.all([
+    const [events, fines, news, pending, squad, laundrySet, laundryDraws] = await Promise.all([
       supabase.from('events').select('*').eq('team_id', team.id).gte('starts_at', now).order('starts_at').limit(3),
       supabase.from('fines').select('amount, paid, due_date, prepaid_amount').eq('team_id', team.id).eq('user_id', userId),
       supabase.from('announcements').select('*, profile:profiles!announcements_created_by_fkey(username)').eq('team_id', team.id).order('created_at', { ascending: false }).limit(1),
@@ -32,6 +33,8 @@ export default function HomeScreen() {
         ? supabase.from('team_members').select('user_id', { count: 'exact', head: true }).eq('team_id', team.id).eq('status', 'pending')
         : Promise.resolve({ count: 0 }),
       supabase.from('team_members').select('status, is_mister, is_player, profile:profiles(username)').eq('team_id', team.id).eq('status', 'active'),
+      supabase.from('laundry_settings').select('enabled').eq('team_id', team.id).maybeSingle(),
+      supabase.from('laundry_draws').select('*, profile:profiles(username)').eq('team_id', team.id).is('canceled_at', null).order('created_at', { ascending: false }).limit(1),
     ]);
     const evs = unwrap(events) as TeamEvent[];
     const att = evs.length
@@ -48,6 +51,9 @@ export default function HomeScreen() {
       lastNews: (unwrap(news) as Announcement[])[0],
       pendingCount: pending.count ?? 0,
       squadText: squadSummaryText((unwrap(squad) ?? []) as unknown as TeamMember[]),
+      // tabella nuova: se la migrazione non c'e' ancora la card resta nascosta (nessun errore)
+      laundryOn: laundrySet.error ? undefined : !!(laundrySet.data as { enabled: boolean } | null)?.enabled,
+      laundry: laundryDraws.error ? null : currentDraw((laundryDraws.data ?? []) as LaundryDraw[]) as (LaundryDraw & { profile?: { username: string } | null }) | null,
     };
   }, [team.id, userId, perms.canManageTeam]);
 
@@ -103,6 +109,31 @@ export default function HomeScreen() {
               <Text style={{ color: '#FFFFFF', opacity: 0.9 }}>Scopri a chi fai il regalo di Natale</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+          </View>
+        </Card>
+      )}
+
+      {(data?.laundryOn || (perms.canManageTeam && data?.laundryOn === false)) && (
+        <Card onPress={() => router.push('/laundry')} style={{ marginTop: 12, backgroundColor: '#E3F2FD', borderColor: '#1E88E5' }}>
+          <View style={[styles.row, { gap: 12 }]}>
+            <Ionicons name="water" size={28} color="#1E88E5" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>
+                {data.laundry
+                  ? data.laundry.user_id === userId
+                    ? 'Lavandaia: tocca a te!'
+                    : `Lavandaia: ${data.laundry.profile?.username ?? 'Ex membro'}`
+                  : 'Lavandaia'}
+              </Text>
+              <Muted>
+                {data.laundry
+                  ? `Riconsegna ${formatLaundryDay(data.laundry.return_date)}`
+                  : data.laundryOn
+                    ? 'Nessuno di turno adesso'
+                    : 'Attivala per estrarre a turno chi lava le divise'}
+              </Muted>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
           </View>
         </Card>
       )}

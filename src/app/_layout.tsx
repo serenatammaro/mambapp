@@ -3,10 +3,12 @@ import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { LogBox, Platform, Text, View } from 'react-native';
+import { LaundryPopupHost } from '@/components/LaundryPopup';
 import { colors, HeaderIcon, Loading, styles } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
+import { openLaundryDraw } from '@/lib/laundry';
 import { watchForUpdates } from '@/lib/updates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/hooks/useTheme';
@@ -53,7 +55,7 @@ function RootNavigator() {
     <>
     <StatusBar style={theme.onPrimary === '#FFFFFF' ? 'light' : 'dark'} />
     <Stack
-      screenOptions={({ navigation, route }) => ({
+      screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: theme.primary },
         headerTintColor: theme.onPrimary,
         headerTitleStyle: { color: theme.onPrimary },
@@ -61,8 +63,13 @@ function RootNavigator() {
         headerBackButtonDisplayMode: 'minimal',
         // pagina aperta direttamente o ricaricata (soprattutto sul web): non c'e' una pagina precedente,
         // quindi niente freccia "indietro". Ne mettiamo una che porta alla Home.
-        ...(!navigation.canGoBack() && !NO_BACK_TO_HOME.has(route.name)
-          ? { headerLeft: () => <HeaderIcon name="arrow-back" onPress={() => router.replace('/')} /> }
+        // (sul telefono c'e' sempre la freccia di sistema: serve solo sul web)
+        ...(Platform.OS === 'web' && !NO_BACK_TO_HOME.has(route.name)
+          ? {
+              headerLeft: ({ canGoBack }: { canGoBack?: boolean }) => (
+                <HeaderIcon name="arrow-back" onPress={() => (canGoBack ? router.back() : router.replace('/'))} />
+              ),
+            }
           : null),
       })}
     >
@@ -98,6 +105,7 @@ function RootNavigator() {
         <Stack.Screen name="profile" options={{ title: 'Profilo' }} />
         <Stack.Screen name="account-email" options={{ title: 'Cambia email', presentation: 'modal' }} />
         <Stack.Screen name="stats" options={{ title: 'Statistiche presenze' }} />
+        <Stack.Screen name="laundry" options={{ title: 'Lavandaia' }} />
       </Stack.Protected>
       {/* guida pubblica: disponibile con e senza account */}
       <Stack.Screen name="guide" options={{ title: 'Come funziona' }} />
@@ -109,6 +117,8 @@ function RootNavigator() {
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       <Stack.Screen name="delete-account" options={{ title: 'Eliminare l’account' }} />
     </Stack>
+    {/* la "lavatrice" della lavandaia: si apre sopra qualsiasi pagina */}
+    {hasTeam && <LaundryPopupHost />}
     </>
   );
 }
@@ -172,7 +182,10 @@ function usePushSetup(userId: string | undefined) {
         router.push({ pathname: '/superadmin', params: { tab: 'support' } });
       else if (data?.event_id) router.push({ pathname: '/event/[id]', params: { id: data.event_id } });
       else if (data?.type === 'santa') router.push('/secret-santa');
-      else if (data?.type === 'fine') router.push('/(tabs)/fines');
+      else if (data?.type === 'laundry') {
+        // invece di una pagina compare la lavatrice; se l'estrazione e' stata rifatta si va alla pagina
+        if (!data.laundry_id || !(await openLaundryDraw(data.laundry_id, userId))) router.push('/laundry');
+      } else if (data?.type === 'fine') router.push('/(tabs)/fines');
       else if (data?.type === 'announcement') router.push('/(tabs)/board');
       else router.push('/notifications');
     });

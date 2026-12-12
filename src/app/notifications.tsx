@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { Button, Card, colors, Empty, Loading, Muted, Screen, showMessage, styles } from '@/components/ui';
 import { unwrap, useData } from '@/hooks/useData';
 import { formatDateTime } from '@/lib/format';
+import { openLaundryDraw } from '@/lib/laundry';
 import { supabase } from '@/lib/supabase';
 import { AppNotification } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -16,6 +17,7 @@ const ICONS = {
   membership: 'people-outline',
   support: 'chatbubble-ellipses-outline',
   santa: 'gift-outline',
+  laundry: 'water-outline',
 } as const;
 
 export default function NotificationsScreen() {
@@ -66,6 +68,11 @@ export default function NotificationsScreen() {
     else if (n.data?.creation_code) return; // il codice e' gia' inserito nel modulo: niente da aprire
     else if (n.data?.event_id) router.push({ pathname: '/event/[id]', params: { id: n.data.event_id } });
     else if (n.type === 'santa') router.push('/secret-santa');
+    else if (n.type === 'laundry') {
+      // invece di una pagina compare la lavatrice; se l'estrazione e' stata rifatta si va alla pagina
+      const id = (n.data as { laundry_id?: string } | null)?.laundry_id;
+      if (!id || !(await openLaundryDraw(id, n.user_id))) router.push('/laundry');
+    }
     else if (n.type === 'fine') router.push('/(tabs)/fines');
     else if (n.type === 'announcement') router.push('/(tabs)/board');
     else if (n.type === 'membership') router.push('/(tabs)/roster');

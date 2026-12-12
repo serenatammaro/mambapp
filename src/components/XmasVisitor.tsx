@@ -3,39 +3,17 @@
 // come quelle dei "cracker": prima la domanda, poi la risposta.
 // Non compaiono se il telefono ha attivo "Riduci movimento".
 import { Ionicons } from '@expo/vector-icons';
-import { requireOptionalNativeModule } from 'expo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
+import { playSound } from '@/lib/sounds';
 
 const SIZE = 92;
 const native = Platform.OS !== 'web';
 /** prima visita dopo 20–60 s, poi una ogni 3–6 minuti */
 const firstDelay = () => 20_000 + Math.random() * 40_000;
 const nextDelay = () => 180_000 + Math.random() * 180_000;
-/**
- * Campanelline all'arrivo. Il componente audio c'e' sul web e nelle app dalla 1.2.0:
- * le app installate prima ricevono questo codice con l'aggiornamento automatico, quindi
- * controlliamo che ci sia prima di caricarlo (altrimenti niente suono, nessun errore).
- * Sull'iPhone con il silenzioso attivo non suona (comportamento predefinito).
- */
-const canPlaySound = Platform.OS === 'web' || !!requireOptionalNativeModule('ExpoAudio');
-function playJingle() {
-  if (!canPlaySound) return;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { createAudioPlayer } = require('expo-audio') as typeof import('expo-audio');
-    const player = createAudioPlayer(require('../../assets/sounds/campanelline.wav'));
-    player.volume = 0.6;
-    player.play();
-    // liberato a suono finito
-    setTimeout(() => player.remove(), 4000);
-  } catch {
-    // sul web il browser puo' bloccare l'audio finche' non si tocca la pagina: pazienza
-  }
-}
-
 /** quanto resta affacciato se nessuno lo tocca */
 const STAY = 9_000;
 
@@ -179,7 +157,7 @@ export function XmasVisitor({ bottom = 70 }: { bottom?: number }) {
   useEffect(() => {
     if (!visit) return;
     slide.setValue(0);
-    playJingle();
+    playSound('bells');
     Animated.spring(slide, { toValue: 1, friction: 6, tension: 50, useNativeDriver: native }).start();
     const wobble = Animated.loop(
       Animated.sequence([

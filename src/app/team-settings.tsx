@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Share, Switch, Text, View } from 'react-native';
@@ -96,6 +97,17 @@ export default function TeamSettingsScreen() {
           onPress={() => Share.share({ message: `Entra nella squadra ${team.name} su MambApp con il codice: ${team.invite_code}` })}
         />
         <Button title="Genera nuovo codice" variant="ghost" onPress={newCode} />
+      </Card>
+
+      <SectionTitle>Lavandaia</SectionTitle>
+      <Card onPress={() => router.push('/laundry')}>
+        <View style={styles.between}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>Lavandaia</Text>
+            <Muted>Estrazione a turno di chi lava le divise: giorni, esclusioni ed estrazione</Muted>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </View>
       </Card>
 
       <SectionTitle>Piano</SectionTitle>

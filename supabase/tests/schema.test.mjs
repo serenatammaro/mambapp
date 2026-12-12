@@ -852,5 +852,81 @@ console.log('\n— Secret Santa —');
   await setNow('');
 }
 
+// --- lavandaia ---
+{
+  const setNow = (ts) => db.exec(`select set_config('mambapp.now', '${ts}', false)`);
+  const capo = await mk('capo_lav'), la = await mk('lav_a'), lb = await mk('lav_b'), lc = await mk('lav_c'), fuori = await mk('lav_fuori');
+  await db.query(`insert into team_creation_codes (code) values ('SQ-LAVA0001')`);
+  const tl = (await as(capo, `select create_team('Lavanderia', 'calcio5', '{}', 'SQ-LAVA0001') id`)).rows[0].id;
+  const codeL = (await db.query('select invite_code from teams where id=$1', [tl])).rows[0].invite_code;
+  for (const u of [la, lb, lc]) await as(u, `select join_team($1)`, [codeL]);
+  await as(capo, `update team_members set status='active' where team_id=$1`, [tl]);
+  const players = [capo, la, lb, lc];
+
+  ok(!!(await denied(la, `select laundry_save_settings($1, true, 4, 5, 2, null)`, [tl])), 'lavandaia: solo admin e mister la gestiscono');
+  await as(capo, `select laundry_save_settings($1, true, 4, 5, 2, null)`, [tl]);
+  ok((await count(la, `select count(*)::int c from laundry_settings where team_id=$1 and enabled`, [tl])) === 1, 'i giocatori vedono le impostazioni');
+  ok((await count(fuori, `select count(*)::int c from laundry_settings`)) === 0, 'chi è fuori squadra non vede nulla');
+  ok(!!(await denied(la, `select laundry_run_due()`)), 'l\'estrazione automatica non si lancia dall\'app');
+
+  const draws = async () => (await db.query(`select user_id, round, draw_date::text d, pickup_date::text p, return_date::text r, canceled_at from laundry_draws where team_id=$1 order by created_at`, [tl])).rows;
+  // giovedì 17/12/2026: prima delle 9 niente, dopo le 9 l'estrazione
+  await setNow('2026-12-17 08:30+01');
+  ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'prima delle 9 non estrae');
+  await setNow('2026-12-17 10:05+01');
+  ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 1, 'il giovedì dopo le 9 estrae');
+  ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'una sola estrazione al giorno');
+  let d = await draws();
+  ok(d.length === 1 && d[0].p === '2026-12-18' && d[0].r === '2026-12-22', 'ritiro venerdì 18, riconsegna martedì 22');
+  const notif = (await db.query(`select title, body, data from notifications where user_id=$1 and type='laundry'`, [d[0].user_id])).rows[0];
+  ok(!!notif && notif.body.includes('venerdì 18/12') && notif.body.includes('martedì 22/12') && notif.body.includes('ibisco') && notif.title === 'Lavandaia · Lavanderia',
+    'notifica alla lavandaia con i giorni e il promemoria dell\'ammorbidente');
+  await setNow('2026-12-18 10:05+01');
+  ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'negli altri giorni non estrae');
+
+  // un giro intero: tutti una volta
+  const thursday = (i) => new Date(Date.UTC(2026, 11, 17 + 7 * i, 10)).toISOString();
+  for (let i = 1; i < 4; i++) { await setNow(thursday(i)); await db.query(`select laundry_run_due()`); }
+  d = await draws();
+  ok(d.length === 4 && new Set(d.map((x) => x.user_id)).size === 4 && d.every((x) => x.round === 1), 'giro completo: tutti estratti una volta');
+
+  // nuovo giro con un'esclusione: chi è escluso non perde il turno
+  await as(capo, `select laundry_set_exclusion($1, $2, true, null)`, [tl, la]);
+  for (let i = 4; i < 7; i++) { await setNow(thursday(i)); await db.query(`select laundry_run_due()`); }
+  d = await draws();
+  const round2 = d.filter((x) => x.round === 2).map((x) => x.user_id);
+  ok(round2.length === 3 && !round2.includes(la), 'chi è escluso viene saltato');
+  await setNow(thursday(7)); await db.query(`select laundry_run_due()`);
+  d = await draws();
+  ok(d[d.length - 1].round === 3 && d[d.length - 1].user_id !== la, 'finiti i disponibili si ricomincia il giro');
+  await as(capo, `select laundry_set_exclusion($1, $2, false)`, [tl, la]);
+  await setNow(thursday(8)); await db.query(`select laundry_run_due()`);
+  d = await draws();
+  ok(d[d.length - 1].user_id === la, 'tolta l\'esclusione, chi aveva saltato il giro ha la precedenza');
+
+  // estrazione rifatta a mano
+  const before = d[d.length - 1].user_id;
+  const newId = (await as(capo, `select laundry_draw_now($1) id`, [tl])).rows[0].id;
+  d = await draws();
+  const canceled = d.filter((x) => x.canceled_at);
+  ok(canceled.length === 1 && canceled[0].user_id === before && d[d.length - 1].user_id !== before && !!newId,
+    'rifare l\'estrazione: la precedente si annulla ed esce un\'altra persona');
+  ok((await count(before, `select count(*)::int c from notifications where type='laundry' and body like 'Cambio di programma%'`)) === 1, '...e chi era stato estratto lo sa');
+  ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'dopo un\'estrazione a mano lo stesso giorno non ne parte un\'altra');
+  ok(!!(await denied(la, `select laundry_draw_now($1)`, [tl])), 'solo admin e mister estraggono a mano');
+
+  // esclusione fino a una data
+  ok(!!(await denied(capo, `select laundry_set_exclusion($1, $2, true, '2020-01-01')`, [tl, lb])), 'niente esclusioni nel passato');
+  ok(!!(await denied(capo, `select laundry_set_exclusion($1, $2, true, null)`, [tl, fuori])), 'non si esclude chi non è in squadra');
+  await as(capo, `select laundry_set_exclusion($1, $2, true, (laundry_today() + 2))`, [tl, lb]);
+  ok((await count(la, `select count(*)::int c from laundry_exclusions where team_id=$1`, [tl])) === 1, 'le esclusioni si vedono');
+  // disattivata: niente estrazioni
+  await as(capo, `select laundry_save_settings($1, false, 4, 5, 2, 'Usa poco detersivo')`, [tl]);
+  await setNow(thursday(9));
+  ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'lavandaia disattivata: nessuna estrazione');
+  ok(players.length === 4, 'fine test lavandaia');
+  await setNow('');
+}
+
 console.log(fails ? `\n${fails} TEST FALLITI` : '\nTutti i test superati');
 process.exit(fails ? 1 : 0);

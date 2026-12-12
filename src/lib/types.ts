@@ -157,7 +157,7 @@ export interface AppNotification {
   id: string;
   user_id: string;
   team_id: string | null;
-  type: 'fine' | 'announcement' | 'event' | 'membership' | 'support' | 'santa';
+  type: 'fine' | 'announcement' | 'event' | 'membership' | 'support' | 'santa' | 'laundry';
   title: string;
   body: string;
   data: Record<string, string>;
