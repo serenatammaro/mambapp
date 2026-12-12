@@ -160,7 +160,11 @@ function PopupCard({ info }: { info: LaundryPopupInfo }) {
       <Text style={styles.text}>
         {mine ? 'Sei di turno per il bucato della squadra.' : `${info.otherName} è di turno per il bucato della squadra.`}
       </Text>
-      <View style={styles.box}>
+      <View style={[styles.note, { marginTop: 14 }]}>
+        <Ionicons name="flower-outline" size={20} color="#AD1457" />
+        <Text style={styles.noteText}>{info.note}</Text>
+      </View>
+      <View style={[styles.box, { marginTop: 10 }]}>
         <View style={styles.line}>
           <Ionicons name="basket-outline" size={20} color={BLUE} />
           <Text style={styles.lineText}>
@@ -173,10 +177,6 @@ function PopupCard({ info }: { info: LaundryPopupInfo }) {
             Riconsegna pulite: <Text style={styles.bold}>{formatLaundryDay(info.ret)}</Text>
           </Text>
         </View>
-      </View>
-      <View style={styles.note}>
-        <Ionicons name="flower-outline" size={20} color="#AD1457" />
-        <Text style={styles.noteText}>{info.note}</Text>
       </View>
       <Pressable onPress={hideLaundryPopup} style={styles.button} accessibilityRole="button">
         <Text style={styles.buttonText}>{mine ? 'Ci penso io!' : 'Ok'}</Text>

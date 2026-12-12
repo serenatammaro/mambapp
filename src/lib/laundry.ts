@@ -32,7 +32,7 @@ export interface LaundryExclusion {
   until: string | null;
 }
 
-export const LAUNDRY_DEFAULT_NOTE = 'Ricordati di usare l’ammorbidente prezioso all’ibisco!';
+export const LAUNDRY_DEFAULT_NOTE = 'Ricordati di usare l’ammorbidente al prezioso ibisco. È fondamentale!';
 export const LAUNDRY_DEFAULTS = { draw_dow: 4, pickup_dow: 5, return_dow: 2 };
 
 const DAY_NAMES = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
