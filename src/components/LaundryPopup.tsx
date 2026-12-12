@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { formatLaundryDay, hideLaundryPopup, LaundryPopupInfo, useLaundryPopup } from '@/lib/laundry';
+import { formatLaundryDay, hideLaundryPopup, LAUNDRY_REMINDER, LaundryPopupInfo, useLaundryPopup } from '@/lib/laundry';
 import { playSound } from '@/lib/sounds';
 
 const native = Platform.OS !== 'web';
@@ -162,8 +162,14 @@ function PopupCard({ info }: { info: LaundryPopupInfo }) {
       </Text>
       <View style={[styles.note, { marginTop: 14 }]}>
         <Ionicons name="flower-outline" size={20} color="#AD1457" />
-        <Text style={styles.noteText}>{info.note}</Text>
+        <Text style={styles.noteText}>{LAUNDRY_REMINDER}</Text>
       </View>
+      {!!info.note && (
+        <View style={styles.extra}>
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color="#5D4037" />
+          <Text style={styles.extraText}>{info.note}</Text>
+        </View>
+      )}
       <View style={[styles.box, { marginTop: 10 }]}>
         <View style={styles.line}>
           <Ionicons name="basket-outline" size={20} color={BLUE} />
@@ -217,6 +223,8 @@ const styles = StyleSheet.create({
   lineText: { flex: 1, fontSize: 15, color: '#263238' },
   bold: { fontWeight: '800' },
   note: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FCE4EC', borderRadius: 14, padding: 12, marginTop: 10 },
+  extra: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFF8E1', borderRadius: 14, padding: 12, marginTop: 8 },
+  extraText: { flex: 1, fontSize: 15, color: '#4E342E' },
   noteText: { flex: 1, fontSize: 15, color: '#880E4F', fontStyle: 'italic', fontWeight: '600' },
   button: { marginTop: 16, backgroundColor: BLUE, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 28 },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },

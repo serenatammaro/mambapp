@@ -13,7 +13,6 @@ import {
   currentDraw,
   dayName,
   formatLaundryDay,
-  LAUNDRY_DEFAULT_NOTE,
   LAUNDRY_DEFAULTS,
   LaundryDraw,
   LaundryExclusion,
@@ -168,7 +167,7 @@ export default function LaundryScreen() {
                 teamName: team.name,
                 pickup: current.pickup_date,
                 ret: current.return_date,
-                note: saved?.note?.trim() || LAUNDRY_DEFAULT_NOTE,
+                note: saved?.note?.trim() || '',
                 otherName: current.user_id === me ? undefined : nameOf(current.user_id),
               })
             }
@@ -217,10 +216,10 @@ export default function LaundryScreen() {
             <DayPicker label="Giorno di ritiro delle divise" value={values.pickup_dow} onChange={(v) => set({ pickup_dow: v })} />
             <DayPicker label="Giorno di riconsegna" value={values.return_dow} onChange={(v) => set({ return_dow: v })} />
             <Field
-              label="Promemoria nel messaggio"
+              label="Note aggiuntive (facoltative)"
               value={values.note ?? ''}
               onChangeText={(t) => set({ note: t })}
-              placeholder={LAUNDRY_DEFAULT_NOTE}
+              placeholder="Es. le divise sono nella borsa blu in spogliatoio"
               maxLength={200}
               multiline
             />

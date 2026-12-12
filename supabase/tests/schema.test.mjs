@@ -879,7 +879,7 @@ console.log('\n— Secret Santa —');
   let d = await draws();
   ok(d.length === 1 && d[0].p === '2026-12-18' && d[0].r === '2026-12-22', 'ritiro venerdì 18, riconsegna martedì 22');
   const notif = (await db.query(`select title, body, data from notifications where user_id=$1 and type='laundry'`, [d[0].user_id])).rows[0];
-  ok(!!notif && notif.body.includes('venerdì 18/12') && notif.body.includes('martedì 22/12') && notif.body.startsWith('Tocca a te, sei di turno per il bucato della squadra! Ricordati di usare l’ammorbidente al prezioso ibisco.'.replace('’', "'")) && notif.title === 'Lavandaia · Lavanderia',
+  ok(!!notif && notif.body.includes('venerdì 18/12') && notif.body.includes('martedì 22/12') && notif.body.startsWith("Tocca a te, sei di turno per il bucato della squadra! Ricordati l'ammorbidente al prezioso ibisco. Ritira le divise") && notif.title === 'Lavandaia · Lavanderia',
     'notifica alla lavandaia con i giorni e il promemoria dell\'ammorbidente');
   await setNow('2026-12-18 10:05+01');
   ok((await db.query(`select laundry_run_due() n`)).rows[0].n === 0, 'negli altri giorni non estrae');
@@ -920,6 +920,11 @@ console.log('\n— Secret Santa —');
   ok(!!(await denied(capo, `select laundry_set_exclusion($1, $2, true, null)`, [tl, fuori])), 'non si esclude chi non è in squadra');
   await as(capo, `select laundry_set_exclusion($1, $2, true, (laundry_today() + 2))`, [tl, lb]);
   ok((await count(la, `select count(*)::int c from laundry_exclusions where team_id=$1`, [tl])) === 1, 'le esclusioni si vedono');
+  // note aggiuntive: si aggiungono dopo il promemoria fisso
+  await as(capo, `select laundry_save_settings($1, true, 4, 5, 2, 'Borsa blu in spogliatoio.')`, [tl]);
+  const withNote = (await as(capo, `select laundry_draw_now($1) id`, [tl])).rows[0].id;
+  const nb = (await db.query(`select body from notifications where type='laundry' and data->>'laundry_id' = $1`, [withNote])).rows[0]?.body ?? '';
+  ok(nb.includes("ibisco. Borsa blu in spogliatoio. Ritira le divise"), 'le note di admin/mister si aggiungono dopo il promemoria dell\'ammorbidente');
   // disattivata: niente estrazioni
   await as(capo, `select laundry_save_settings($1, false, 4, 5, 2, 'Usa poco detersivo')`, [tl]);
   await setNow(thursday(9));

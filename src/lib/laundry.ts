@@ -32,7 +32,8 @@ export interface LaundryExclusion {
   until: string | null;
 }
 
-export const LAUNDRY_DEFAULT_NOTE = 'Ricordati di usare l’ammorbidente al prezioso ibisco.';
+/** promemoria fisso, sempre presente nel messaggio */
+export const LAUNDRY_REMINDER = 'Ricordati l’ammorbidente al prezioso ibisco.';
 export const LAUNDRY_DEFAULTS = { draw_dow: 4, pickup_dow: 5, return_dow: 2 };
 
 const DAY_NAMES = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
@@ -75,6 +76,7 @@ export interface LaundryPopupInfo {
   teamName: string;
   pickup: string;
   ret: string;
+  /** note facoltative scritte da admin/mister (vuoto = nessuna) */
   note: string;
   /** chi e' di turno, se non sei tu (es. aperta da admin/mister) */
   otherName?: string;
@@ -119,7 +121,7 @@ export async function openLaundryDraw(drawId: string, myUserId?: string): Promis
     teamName: (team as { name: string } | null)?.name ?? 'la squadra',
     pickup: d.pickup_date,
     ret: d.return_date,
-    note: (settings as { note: string | null } | null)?.note?.trim() || LAUNDRY_DEFAULT_NOTE,
+    note: (settings as { note: string | null } | null)?.note?.trim() || '',
     otherName: (profile as { username: string } | null)?.username,
   });
   return true;
