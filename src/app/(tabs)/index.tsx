@@ -10,7 +10,7 @@ import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useFeature } from '@/lib/plans';
-import { currentDraw, formatLaundryDay, LaundryDraw } from '@/lib/laundry';
+import { currentDraw, dayName, formatLaundryDay, LaundryDraw } from '@/lib/laundry';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
@@ -33,7 +33,7 @@ export default function HomeScreen() {
         ? supabase.from('team_members').select('user_id', { count: 'exact', head: true }).eq('team_id', team.id).eq('status', 'pending')
         : Promise.resolve({ count: 0 }),
       supabase.from('team_members').select('status, is_mister, is_player, profile:profiles(username)').eq('team_id', team.id).eq('status', 'active'),
-      supabase.from('laundry_settings').select('enabled').eq('team_id', team.id).maybeSingle(),
+      supabase.from('laundry_settings').select('enabled, draw_dow').eq('team_id', team.id).maybeSingle(),
       supabase.from('laundry_draws').select('*, profile:profiles(username)').eq('team_id', team.id).is('canceled_at', null).order('created_at', { ascending: false }).limit(1),
     ]);
     const evs = unwrap(events) as TeamEvent[];
@@ -53,6 +53,7 @@ export default function HomeScreen() {
       squadText: squadSummaryText((unwrap(squad) ?? []) as unknown as TeamMember[]),
       // tabella nuova: se la migrazione non c'e' ancora la card resta nascosta (nessun errore)
       laundryOn: laundrySet.error ? undefined : !!(laundrySet.data as { enabled: boolean } | null)?.enabled,
+      laundryDrawDow: (laundrySet.data as { draw_dow: number } | null)?.draw_dow ?? 4,
       laundry: laundryDraws.error ? null : currentDraw((laundryDraws.data ?? []) as LaundryDraw[]) as (LaundryDraw & { profile?: { username: string } | null }) | null,
     };
   }, [team.id, userId, perms.canManageTeam]);
@@ -115,26 +116,38 @@ export default function HomeScreen() {
 
       {(data?.laundryOn || (perms.canManageTeam && data?.laundryOn === false)) && (
         <Card onPress={() => router.push('/laundry')} style={{ marginTop: 12, backgroundColor: '#E3F2FD', borderColor: '#1E88E5' }}>
-          <View style={[styles.row, { gap: 12 }]}>
-            <Ionicons name="water" size={28} color="#1E88E5" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>
-                {data.laundry
-                  ? data.laundry.user_id === userId
-                    ? 'Lavandaia: tocca a te!'
-                    : `Lavandaia: ${data.laundry.profile?.username ?? 'Ex membro'}`
-                  : 'Lavandaia'}
-              </Text>
-              <Muted>
-                {data.laundry
-                  ? `Riconsegna ${formatLaundryDay(data.laundry.return_date)}`
-                  : data.laundryOn
-                    ? 'Nessuno di turno adesso'
-                    : 'Attivala per estrarre a turno chi lava le divise'}
-              </Muted>
+          {data.laundry ? (
+            // banner per tutta la squadra: chi e' di turno, ritiro e riconsegna
+            <View style={[styles.row, { gap: 12 }]}>
+              <Ionicons name="water" size={30} color="#1E88E5" />
+              <View style={{ flex: 1 }}>
+                <Muted style={{ fontSize: 13 }}>La lavandaia di questa settimana è</Muted>
+                <Text style={[styles.cardTitle, { fontSize: 20, color: '#0D47A1' }]}>
+                  {data.laundry.user_id === userId ? 'Tu! Tocca a te' : (data.laundry.profile?.username ?? 'Ex membro')}
+                </Text>
+                <Text style={{ marginTop: 4, fontSize: 14, color: colors.text }}>
+                  Ritiro divise: <Text style={{ fontWeight: '700' }}>{formatLaundryDay(data.laundry.pickup_date)}</Text>
+                </Text>
+                <Text style={{ fontSize: 14, color: colors.text }}>
+                  Riconsegna: <Text style={{ fontWeight: '700' }}>{formatLaundryDay(data.laundry.return_date)}</Text>
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
             </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-          </View>
+          ) : (
+            <View style={[styles.row, { gap: 12 }]}>
+              <Ionicons name="water" size={28} color="#1E88E5" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>Lavandaia</Text>
+                <Muted>
+                  {data.laundryOn
+                    ? `Prossima estrazione ${dayName(data.laundryDrawDow)} dalle 9`
+                    : 'Attivala per estrarre a turno chi lava le divise'}
+                </Muted>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+            </View>
+          )}
         </Card>
       )}
 
