@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DateTimeField } from '@/components/DateTimeField';
 import { DonutChart, StackedBar } from '@/components/DonutChart';
+import { GoalStats, useGoalsByEvent } from '@/components/GoalStats';
 import { ImportAttendanceModal } from '@/components/ImportAttendanceModal';
 import { PastAttendanceModal } from '@/components/PastAttendanceModal';
 import { addDays, FilterChip, startOfDay } from '@/components/Filters';
@@ -17,12 +18,13 @@ import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Attendance, TeamEvent } from '@/lib/types';
 
-type Kind = 'training' | 'match' | 'all';
+type Kind = 'training' | 'match' | 'friendly' | 'all';
 type Period = 'month' | 'quarter' | 'season' | 'all' | 'custom';
 
 const KIND_TYPES: Record<Kind, string[] | null> = {
   training: ['training'],
-  match: ['match', 'friendly'],
+  match: ['match'],
+  friendly: ['friendly'],
   all: null,
 };
 
@@ -114,6 +116,15 @@ export default function StatsScreen() {
     return rows.sort((a, b) => b.event.starts_at.localeCompare(a.event.starts_at));
   }, [player, team.id, kind, fromIso, toIso]);
 
+  // nomi di tutta la squadra (classifica marcatrici, visibile a tutti)
+  const people = useData(async () => {
+    const { data: rows } = await supabase.from('team_members').select('user_id, profile:profiles(username)').eq('team_id', team.id);
+    return Object.fromEntries(
+      ((rows ?? []) as unknown as { user_id: string; profile: { username: string } | null }[]).map((m) => [m.user_id, m.profile?.username ?? '—']),
+    ) as Record<string, string>;
+  }, [team.id]);
+  const goalsByEvent = useGoalsByEvent(player, team.id);
+
   // totali di tutta la squadra, senza nomi (per la media)
   const summary = useData(async () => {
     if (!player || !hasStats) return null;
@@ -135,13 +146,15 @@ export default function StatsScreen() {
   const convocations = shown.reduce((s, r) => s + r.convocations, 0);
   const playerName = player ? (rows.find((r) => r.user_id === player)?.username ?? (player === membership.user_id ? 'Tu' : '')) : '';
   const ranking = [...rows].sort((a, b) => pct(b.present, b.convocations) - pct(a.present, a.convocations) || b.present - a.present);
-  const kindWord = kind === 'training' ? 'allenamenti' : kind === 'match' ? 'partite' : 'eventi';
+  const kindWord = kind === 'training' ? 'allenamenti' : kind === 'match' ? 'partite' : kind === 'friendly' ? 'amichevoli' : 'eventi';
+  const gameTypes = kind === 'match' ? ['match'] : kind === 'friendly' ? ['friendly'] : ['match', 'friendly'];
+  const presences = Object.fromEntries(rows.map((r) => [r.user_id, r.present]));
 
   if (!hasStats) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Statistiche presenze' }} />
-        <Empty text="Le statistiche presenze sono incluse nei piani Base, Pro e Fondatori." icon="lock-closed-outline" />
+        <Stack.Screen options={{ title: 'Statistiche' }} />
+        <Empty text="Le statistiche sono un servizio aggiuntivo su richiesta: scrivi al team MambApp da «Contatta il team MambApp» per attivarle." icon="lock-closed-outline" />
       </Screen>
     );
   }
@@ -153,9 +166,10 @@ export default function StatsScreen() {
         reload();
         events.reload();
         summary.reload();
+        goalsByEvent.reload();
       }}
     >
-      <Stack.Screen options={{ title: seeAll ? 'Statistiche presenze' : 'Le mie presenze' }} />
+      <Stack.Screen options={{ title: seeAll ? 'Statistiche' : 'Le mie statistiche' }} />
       {seeAll && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
           <View style={{ flexGrow: 1 }}>
@@ -169,11 +183,13 @@ export default function StatsScreen() {
       <ImportAttendanceModal
         visible={importOpen}
         teamId={team.id}
+        teamName={team.name}
         onClose={() => setImportOpen(false)}
         onSaved={() => {
           reload();
           events.reload();
           summary.reload();
+          goalsByEvent.reload();
         }}
       />
       <PastAttendanceModal
@@ -191,6 +207,7 @@ export default function StatsScreen() {
         options={[
           { value: 'training', label: 'Allenamenti' },
           { value: 'match', label: 'Partite' },
+          { value: 'friendly', label: 'Amichevoli' },
           { value: 'all', label: 'Tutto' },
         ]}
         value={kind}
@@ -304,7 +321,7 @@ export default function StatsScreen() {
               ) : (
                 <>
                   {(events.data ?? []).map((r) => (
-                    <EventLine key={r.event.id} r={r} />
+                    <EventLine key={r.event.id} r={r} goals={goalsByEvent.data?.[r.event.id] ?? 0} />
                   ))}
                   {events.data?.length === 0 && <Empty text="Nessun evento in questo periodo" icon="calendar-outline" />}
                 </>
@@ -314,9 +331,23 @@ export default function StatsScreen() {
         </>
       )}
 
+      {kind !== 'training' && !loading && !error && (
+        <GoalStats
+          teamId={team.id}
+          types={gameTypes}
+          fromIso={fromIso}
+          toIso={toIso}
+          player={player}
+          playerName={playerName || 'Tu'}
+          names={people.data ?? {}}
+          presences={kind === 'all' ? {} : presences}
+          kindWord={kind === 'match' ? 'le partite' : kind === 'friendly' ? 'le amichevoli' : 'partite e amichevoli'}
+        />
+      )}
+
       <Muted style={{ marginTop: 16, fontSize: 12 }}>
         Contano solo gli eventi già iniziati a cui si era convocati. «Assenze segnate» e «Ritiri all’ultimo» li segnano admin e mister
-        dalla pagina dell’evento{kind === 'match' ? '; le partite includono le amichevoli' : ''}.
+        dalla pagina dell’evento.{kind !== 'training' ? ' Risultato e marcatori si inseriscono dalla pagina della partita.' : ''}
       </Muted>
     </Screen>
   );
@@ -433,7 +464,7 @@ const STAT_BADGE: Record<StatKey, { text: string; tone: 'success' | 'danger' | '
   no_answer: { text: 'Senza risposta', tone: 'neutral' },
 };
 
-function EventLine({ r }: { r: EventRow }) {
+function EventLine({ r, goals }: { r: EventRow; goals: number }) {
   const s = statusOf(r);
   return (
     <Pressable onPress={() => router.push({ pathname: '/event/[id]', params: { id: r.event.id } })}>
@@ -446,7 +477,10 @@ function EventLine({ r }: { r: EventRow }) {
             </Text>
             <Muted style={{ fontSize: 12 }}>{formatDate(r.event.starts_at)}</Muted>
           </View>
-          <Badge text={STAT_BADGE[s].text} tone={STAT_BADGE[s].tone} />
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <Badge text={STAT_BADGE[s].text} tone={STAT_BADGE[s].tone} />
+            {goals > 0 && <Text style={{ fontWeight: '700', color: colors.text }}>⚽ {goals} gol</Text>}
+          </View>
         </View>
         {r.outcome ? (
           <View style={[styles.row, { gap: 6, marginTop: 6 }]}>

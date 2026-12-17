@@ -120,6 +120,9 @@ export interface TeamEvent {
   location: string | null;
   opponent: string | null;
   notes: string | null;
+  /** risultato di partite e amichevoli: gol fatti / subiti (null = non inserito) */
+  goals_for?: number | null;
+  goals_against?: number | null;
   /** chi l'ha creato (null se l'account e' stato eliminato) */
   created_by: string | null;
 }
@@ -189,6 +192,25 @@ export const EVENT_LABELS: Record<EventType, string> = {
 };
 
 export const EVENT_TYPES = Object.keys(EVENT_LABELS) as EventType[];
+
+/** Gol segnati da una persona in una partita (event_goals) */
+export interface EventGoal {
+  event_id: string;
+  user_id: string;
+  goals: number;
+}
+
+/** Partite e amichevoli hanno risultato e marcatori */
+export const isGame = (types: EventType[] | null | undefined) => !!types?.some((t) => t === 'match' || t === 'friendly');
+
+/** Esito dal nostro punto di vista: V vinta, N pareggio, P persa */
+export function gameOutcome(e: Pick<TeamEvent, 'goals_for' | 'goals_against'>): 'win' | 'draw' | 'loss' | null {
+  if (e.goals_for == null || e.goals_against == null) return null;
+  return e.goals_for > e.goals_against ? 'win' : e.goals_for < e.goals_against ? 'loss' : 'draw';
+}
+
+export const OUTCOME_COLORS = { win: '#2E7D32', draw: '#F9A825', loss: '#C62828' } as const;
+export const GAME_OUTCOME_LABELS = { win: 'Vinta', draw: 'Pareggio', loss: 'Persa' } as const;
 
 /** Es. "Amichevole · Sociale" */
 export function eventTypesLabel(types: EventType[] | null | undefined): string {

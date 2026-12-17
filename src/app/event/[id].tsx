@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { AttendanceOutcomeModal } from '@/components/AttendanceOutcomeModal';
 import { eventTone, RESPONSE_LABELS } from '@/components/EventCard';
+import { MatchResultCard } from '@/components/MatchResult';
 import {
   Badge,
   Button,
@@ -25,7 +26,7 @@ import { formatEventWhen } from '@/lib/format';
 import { canSetOutcome, OUTCOME_LABELS } from '@/lib/attendance';
 import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Attendance, AttendanceOutcome, AttendanceResponse, eventTypesLabel, TeamEvent, TeamMember } from '@/lib/types';
+import { Attendance, AttendanceOutcome, AttendanceResponse, EventGoal, eventTypesLabel, isGame, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 
 export default function EventDetailScreen() {
@@ -44,12 +45,15 @@ export default function EventDetailScreen() {
   const hasStats = useFeature('stats');
 
   const { data, loading, refreshing, reload } = useData(async () => {
-    const [event, attendance, members] = await Promise.all([
+    const [event, attendance, members, goals] = await Promise.all([
       supabase.from('events').select('*').eq('id', id).maybeSingle(),
       supabase.from('event_attendance').select('*, profile:profiles(username)').eq('event_id', id),
       supabase.from('team_members').select('user_id, profile:profiles(username)').eq('team_id', team.id).eq('status', 'active'),
+      supabase.from('event_goals').select('event_id, user_id, goals').eq('event_id', id),
     ]);
     return {
+      // senza la migrazione 038 la tabella dei gol non c'e': nessun marcatore
+      goals: (goals.error ? [] : goals.data ?? []) as EventGoal[],
       event: unwrap(event) as TeamEvent | null,
       attendance: (unwrap(attendance) as Attendance[]).sort((a, b) =>
         (a.profile?.username ?? '').localeCompare(b.profile?.username ?? ''),
@@ -61,7 +65,19 @@ export default function EventDetailScreen() {
   if (loading) return <Loading />;
   if (!data?.event) return <Empty text="Evento non trovato" />;
 
-  const { event, attendance, members } = data;
+  const { event, attendance, members, goals } = data;
+  // risultato: per partite e amichevoli, dal giorno della partita in poi
+  const resultTime = canSetOutcome(event.starts_at);
+  const showResult = isGame(event.types) && (resultTime || event.goals_for != null);
+  const scorers = goals
+    .map((g) => ({ user_id: g.user_id, goals: g.goals, username: members.find((m) => m.user_id === g.user_id)?.profile?.username ?? attendance.find((a) => a.user_id === g.user_id)?.profile?.username ?? 'Ex giocatore' }))
+    .sort((a, b) => b.goals - a.goals || a.username.localeCompare(b.username));
+  const resultPeople = members
+    .map((m) => {
+      const a = attendance.find((x) => x.user_id === m.user_id);
+      return { user_id: m.user_id, username: m.profile?.username ?? '—', played: !!a && finalResponseOf(a) === 'yes' };
+    })
+    .sort((a, b) => a.username.localeCompare(b.username, 'it', { sensitivity: 'base' }));
   const mine = attendance.find((a) => a.user_id === userId);
   const isPast = new Date(event.starts_at) < new Date();
   const notConvoked = members.filter((m) => !attendance.some((a) => a.user_id === m.user_id));
@@ -165,6 +181,17 @@ export default function EventDetailScreen() {
         ) : null}
         {event.notes ? <Text style={{ marginTop: 8, color: colors.text }}>{event.notes}</Text> : null}
       </Card>
+
+      {showResult && (
+        <MatchResultCard
+          event={event}
+          teamName={team.name}
+          scorers={scorers}
+          people={resultPeople}
+          canEdit={perms.canManageTeam && resultTime}
+          onSaved={reload}
+        />
+      )}
 
       {mine ? (
         <Card style={{ backgroundColor: theme.primaryLight }}>
@@ -282,6 +309,9 @@ export default function EventDetailScreen() {
 }
 
 const YES_COLOR = '#2E7D32';
+
+/** presenza effettiva: la correzione di mister/admin se c'e', altrimenti la risposta */
+const finalResponseOf = (a: Attendance): AttendanceResponse => (a.outcome ? (a.outcome === 'present' ? 'yes' : 'no') : a.response);
 
 const RESPONSE_TEXT = { yes: 'ci sono', no: 'non ci sono', pending: 'nessuna risposta' } as const;
 

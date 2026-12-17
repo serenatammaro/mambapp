@@ -171,8 +171,8 @@ export default function HomeScreen() {
           <View style={[styles.row, { gap: 12 }]}>
             <Ionicons name="stats-chart" size={24} color={theme.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>{perms.canManageTeam ? 'Statistiche presenze' : 'Le mie presenze'}</Text>
-              <Muted>Allenamenti e partite, con grafico e filtri</Muted>
+              <Text style={styles.cardTitle}>{perms.canManageTeam ? 'Statistiche' : 'Le mie statistiche'}</Text>
+              <Muted>Presenze, risultati e gol di allenamenti, partite e amichevoli</Muted>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.muted} />
           </View>

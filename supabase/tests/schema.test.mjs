@@ -275,6 +275,29 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   ok((await db.query(`select count(*)::int c from event_attendance where event_id=$1`, [pe])).rows[0].c === 1, 'si può togliere una persona');
   ok(!!(await denied(mister, `select record_past_attendance($1,'training',current_date-20,$2)`, [team, entries([{ user_id: outsider, status: 'present' }])])), 'solo persone della squadra');
   await db.query(`delete from events where id=$1`, [pe]);
+  // --- risultati e marcatori ---
+  const sc = (list) => JSON.stringify(list);
+  ok(!!(await denied(mister, `select set_event_result($1,2,1,'[]')`, [t1])), 'niente risultato per gli allenamenti');
+  ok(!!(await denied(p1, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: p1, goals: 2 }])])), 'il giocatore non inserisce il risultato');
+  ok(/più dei gol fatti/.test(await denied(mister, `select set_event_result($1,1,0,$2)`, [m1, sc([{ user_id: p1, goals: 2 }])])), 'marcatori oltre i gol fatti rifiutati');
+  ok(!!(await denied(mister, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: outsider, goals: 1 }])])), 'marcatori solo della squadra');
+  await as(mister, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: p1, goals: 2 }, { user_id: p2, goals: 0 }])]);
+  const res = (await as(p1, `select goals_for, goals_against from events where id=$1`, [m1])).rows[0];
+  ok(res.goals_for === 3 && res.goals_against === 1, 'risultato salvato e visibile alla squadra');
+  ok((await count(p2, `select count(*)::int c from event_goals where event_id=$1 and user_id=$2 and goals=2`, [m1, p1])) === 1, 'marcatori visibili alla squadra (chi ha 0 gol non compare)');
+  ok((await count(outsider, `select count(*)::int c from event_goals`)) === 0, 'gli esterni non vedono i marcatori');
+  ok(!!(await denied(p1, `insert into event_goals (event_id,user_id,team_id,goals) values ($1,$2,$3,5)`, [m1, p1, team])), 'i gol non si scrivono direttamente');
+  const pm = (await as(mister, `select record_past_match($1,'friendly',current_date-10,'Amichevole','Sporting',4,2,$2,$3) id`, [team,
+    entries([{ user_id: p1, status: 'present' }, { user_id: p2, status: 'present' }]), sc([{ user_id: p2, goals: 3 }])])).rows[0].id;
+  const pmv = (await db.query(`select types, opponent, goals_for, goals_against from events where id=$1`, [pm])).rows[0];
+  ok(pmv.types[0] === 'friendly' && pmv.opponent === 'Sporting' && pmv.goals_for === 4 && pmv.goals_against === 2, 'import amichevole: evento con avversario e risultato');
+  ok((await db.query(`select count(*)::int c from event_attendance where event_id=$1`, [pm])).rows[0].c === 2, 'import amichevole: presenze salvate');
+  const pm2 = (await as(mister, `select record_past_match($1,'match',current_date-11,'1^ giornata','Marca',1,7,'[]','[]') id`, [team])).rows[0].id;
+  ok((await db.query(`select title from events where id=$1`, [pm2])).rows[0].title === '1^ giornata', 'import partita senza presenze: evento con titolo');
+  ok(!!(await denied(p1, `select record_past_match($1,'match',current_date-12,null,null,1,0,'[]','[]')`, [team])), 'il giocatore non importa partite');
+  await as(mister, `select set_event_result($1,null,null)`, [pm]);
+  ok((await db.query(`select count(*)::int c from event_goals where event_id=$1`, [pm])).rows[0].c === 0, 'togliendo il risultato spariscono i marcatori');
+  await db.query(`delete from events where id = any($1)`, [[pm, pm2]]);
   await as(mister, `select set_attendance_outcome($1,$2,null)`, [t1, p1]);
   ok((await stats(mister, ['training'])).find((x) => x.user_id === p1).present === 2, 'correzione annullata: torna la risposta del giocatore');
   await db.query(`delete from notifications where title='Presenza aggiornata'`);

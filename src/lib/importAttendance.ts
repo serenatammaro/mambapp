@@ -104,6 +104,13 @@ function colIndex(ref: string): number {
 
 /** Primo foglio di un file .xlsx come tabella di testi (le date restano numeri seriali di Excel) */
 export function readXlsx(bytes: Uint8Array): string[][] {
+  const sheets = readXlsxSheets(bytes);
+  if (!sheets.length) throw new Error('Nel file Excel non c’è nessun foglio.');
+  return sheets[0].rows;
+}
+
+/** Tutti i fogli di un file .xlsx, nell'ordine delle tab, come tabelle di testi */
+export function readXlsxSheets(bytes: Uint8Array): { name: string; rows: string[][] }[] {
   let files: Record<string, Uint8Array>;
   try {
     // servono solo i fogli, il workbook e i testi condivisi
@@ -116,24 +123,33 @@ export function readXlsx(bytes: Uint8Array): string[][] {
   const xml = (name: string) => (files[name] ? strFromU8(files[name]) : null);
 
   const shared = [...(xml('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => allText(m[1]));
+  const rels = [...(xml('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]);
+  const sheetTags = [...(xml('xl/workbook.xml') ?? '').matchAll(/<sheet\b[^>]*>/g)].map((m) => m[0]);
+  const list = sheetTags.length ? sheetTags : ['<sheet name="Foglio1">'];
 
-  // primo foglio secondo il workbook (se non si trova: sheet1.xml)
-  let sheetPath = 'xl/worksheets/sheet1.xml';
-  const firstSheet = (xml('xl/workbook.xml') ?? '').match(/<sheet\b[^>]*>/)?.[0];
-  const rid = firstSheet ? attr(firstSheet, 'r:id') : null;
-  if (rid) {
-    const rel = [...(xml('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((t) => attr(t, 'Id') === rid);
+  const out: { name: string; rows: string[][] }[] = [];
+  list.forEach((tag, i) => {
+    let sheetPath = `xl/worksheets/sheet${i + 1}.xml`;
+    const rid = attr(tag, 'r:id');
+    const rel = rid ? rels.find((t) => attr(t, 'Id') === rid) : null;
     const target = rel ? attr(rel, 'Target') : null;
     if (target) sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
-  }
-  const sheet = xml(sheetPath) ?? xml('xl/worksheets/sheet1.xml');
-  if (!sheet) throw new Error('Nel file Excel non c’è nessun foglio.');
-  const data = sheet.match(/<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>/)?.[1] ?? '';
+    const sheet = xml(sheetPath);
+    if (!sheet) return;
+    out.push({ name: attr(tag, 'name') ?? `Foglio${i + 1}`, rows: sheetRows(sheet, shared) });
+  });
+  return out;
+}
 
+function sheetRows(sheet: string, shared: string[]): string[][] {
+  const data = sheet.match(/<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>/)?.[1] ?? '';
   const rows: string[][] = [];
-  for (const r of data.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+  for (const r of data.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    // righe vuote saltate nel file: rispettiamo il numero di riga
+    const rowNum = Number(attr(`<row${r[1]}>`, 'r'));
+    while (rowNum && rows.length < rowNum - 1) rows.push([]);
     const line: string[] = [];
-    for (const c of (r[1] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const tag = `<c${c[1]}>`;
       const body = c[2] ?? '';
       const t = attr(tag, 't');
@@ -162,7 +178,7 @@ const TYPE_WORDS: Record<string, PastType> = {
   amichevoli: 'friendly',
 };
 
-const STATUS_WORDS: Record<string, PastStatus> = {
+export const STATUS_WORDS: Record<string, PastStatus> = {
   presente: 'present',
   p: 'present',
   si: 'present',
@@ -190,7 +206,7 @@ const STATUS_WORDS: Record<string, PastStatus> = {
   r: 'withdrew',
 };
 
-const norm = (s: string) => plainText(s).replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim();
+export const norm = (s: string) => plainText(s).replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Data da testo (gg/mm/aaaa, gg-mm-aa, aaaa-mm-gg) o numero seriale di Excel; restituisce YYYY-MM-DD */
 export function parseDay(raw: string): string | null {

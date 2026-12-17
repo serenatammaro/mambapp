@@ -63,6 +63,40 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    icon: 'football-outline',
+    title: 'Risultati e marcatori',
+    steps: [
+      'Dal giorno della partita, admin e mister aprono la partita o l’amichevole e toccano “Inserisci risultato e marcatori”.',
+      'Si inseriscono i gol fatti e subiti e, con + e −, i gol di ogni marcatrice o marcatore (in alto chi era presente; “Mostra tutta la squadra” per gli altri).',
+      'I gol di chi non è in app o gli autogol non vanno assegnati: contano solo nel risultato.',
+      'Tutta la squadra vede il risultato nella pagina della partita e nel calendario (verde vinta, giallo pareggio, rosso persa).',
+    ],
+  },
+  {
+    icon: 'stats-chart-outline',
+    title: 'Statistiche (servizio aggiuntivo su richiesta)',
+    steps: [
+      'Le statistiche sono un servizio aggiuntivo: per attivarle scrivi da “Contatta il team MambApp”. Le trovi nella Home, alla voce “Statistiche”.',
+      'Scegli cosa guardare: Allenamenti, Partite, Amichevoli o Tutto, e il periodo (ultimo mese, 3 mesi, stagione, sempre o date a scelta).',
+      'Presenze: per ogni persona vedi presenze, assenze giustificate, assenze segnate, ritiri all’ultimo e risposte mancanti, con il confronto con la media della squadra.',
+      'Admin e mister vedono tutta la squadra; ogni giocatrice o giocatore vede le proprie presenze.',
+      'Risultati e gol (Partite e Amichevoli separate): vinte, pareggi e perse, gol fatti e subiti, medie a partita, classifica marcatrici con i gol a presenza e l’elenco partita per partita.',
+      'Admin e mister possono correggere la presenza effettiva dalla pagina dell’evento (“Presenza”: assente o ritiro all’ultimo) e aggiungere presenze di eventi passati.',
+    ],
+  },
+  {
+    icon: 'document-text-outline',
+    title: 'Importare la stagione da Excel (servizio aggiuntivo su richiesta)',
+    steps: [
+      'Admin e mister, in Statistiche → “Importa da Excel”, caricano i dati della stagione già giocata: presenze agli allenamenti, partite e amichevoli con risultato, convocate e marcatrici.',
+      'Va bene anche il proprio file così com’è: le tab con le persone sulle righe e le date sulle colonne vengono riconosciute da sole, e il calendario aiuta a capire chi giocava in casa.',
+      'In alternativa, dal sito si scarica il modello Excel di MambApp con le tab Partite, Allenamenti, Convocate e Marcatrici già pronte e le istruzioni.',
+      'Prima di importare c’è l’anteprima: puoi cambiare il tipo di ogni tab, abbinare i nomi del file alle persone in app, invertire un punteggio e scegliere come contare le celle vuote degli allenamenti.',
+      'Date con l’anno sbagliato (es. 2023 al posto del 2026) vengono corrette e segnalate. Si importano solo i giorni passati; ricaricando il file i dati si aggiornano senza doppioni.',
+      'Dal telefono si può importare con l’app aggiornata; il modello si scarica dal sito mambapp.expo.app.',
+    ],
+  },
+  {
     icon: 'cash-outline',
     title: 'Multe',
     steps: [
@@ -134,7 +168,7 @@ export default function GuideScreen() {
         <BrandLogo size={90} />
         <Text style={[styles.title, { marginTop: 10, marginBottom: 4 }]}>Come funziona</Text>
         <Muted style={{ textAlign: 'center' }}>
-          MambApp gestisce la vita della squadra: rosa, calendario, convocazioni, multe e comunicazioni.
+          MambApp gestisce la vita della squadra: rosa, calendario, convocazioni, risultati, multe e comunicazioni.
         </Muted>
       </View>
       {SECTIONS.map((s, i) => (

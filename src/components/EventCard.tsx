@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { formatEventWhen } from '@/lib/format';
-import { AttendanceResponse, eventTypesLabel, TeamEvent } from '@/lib/types';
+import { AttendanceResponse, eventTypesLabel, gameOutcome, OUTCOME_COLORS, TeamEvent } from '@/lib/types';
 import { Badge, Card, colors, Muted, styles } from './ui';
 
 export const RESPONSE_LABELS: Record<AttendanceResponse, { text: string; tone: 'success' | 'danger' | 'warning' }> = {
@@ -25,7 +25,16 @@ export function EventCard({ event, myResponse }: { event: TeamEvent; myResponse?
         {myResponse ? <Badge text={RESPONSE_LABELS[myResponse].text} tone={RESPONSE_LABELS[myResponse].tone} /> : null}
       </View>
       <Text style={[styles.cardTitle, { marginTop: 8 }]}>{event.title}</Text>
-      {event.opponent ? <Muted>vs {event.opponent}</Muted> : null}
+      {event.opponent || gameOutcome(event) ? (
+        <View style={[styles.row, { gap: 8 }]}>
+          {event.opponent ? <Muted>vs {event.opponent}</Muted> : null}
+          {gameOutcome(event) ? (
+            <Text style={{ fontWeight: '800', color: OUTCOME_COLORS[gameOutcome(event)!] }}>
+              {event.goals_for}–{event.goals_against}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       <Muted>
         {formatEventWhen(event.starts_at, event.ends_at)}
         {event.location ? ` · ${event.location}` : ''}

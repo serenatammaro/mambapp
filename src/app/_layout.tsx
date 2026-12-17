@@ -104,7 +104,7 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Screen name="profile" options={{ title: 'Profilo' }} />
         <Stack.Screen name="account-email" options={{ title: 'Cambia email', presentation: 'modal' }} />
-        <Stack.Screen name="stats" options={{ title: 'Statistiche presenze' }} />
+        <Stack.Screen name="stats" options={{ title: 'Statistiche' }} />
         <Stack.Screen name="laundry" options={{ title: 'Lavandaia' }} />
       </Stack.Protected>
       {/* guida pubblica: disponibile con e senza account */}

@@ -64,7 +64,7 @@ export default function MemberScreen() {
 
       {hasStats && (perms.canManageTeam || isMe) && (
         <Button
-          title={isMe ? 'Le mie presenze' : 'Statistiche presenze'}
+          title={isMe ? 'Le mie statistiche' : 'Statistiche'}
           icon="stats-chart-outline"
           variant="secondary"
           onPress={() => router.push({ pathname: '/stats', params: { user: id } })}
