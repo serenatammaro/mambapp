@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { DateTimeField } from '@/components/DateTimeField';
 import { DonutChart, StackedBar } from '@/components/DonutChart';
 import { GoalStats, useGoalsByEvent } from '@/components/GoalStats';
 import { ImportAttendanceModal } from '@/components/ImportAttendanceModal';
 import { PastAttendanceModal } from '@/components/PastAttendanceModal';
+import { PersonPicker } from '@/components/PersonPicker';
 import { addDays, FilterChip, startOfDay } from '@/components/Filters';
 import { Badge, Button, Card, colors, Empty, Loading, Muted, Screen, SectionTitle, Segmented, styles } from '@/components/ui';
 import { unwrap, useData } from '@/hooks/useData';
@@ -125,6 +126,29 @@ export default function StatsScreen() {
   }, [team.id]);
   const goalsByEvent = useGoalsByEvent(player, team.id);
 
+  // primo e ultimo evento con presenze registrate nel periodo (date di riferimento)
+  const dataRange = useData(async () => {
+    const base = () => {
+      let q = supabase
+        .from('events')
+        .select('starts_at, event_attendance!inner(user_id)')
+        .eq('team_id', team.id)
+        .lte('starts_at', new Date().toISOString());
+      if (types) q = q.overlaps('types', types);
+      if (fromIso) q = q.gte('starts_at', fromIso);
+      if (toIso) q = q.lt('starts_at', toIso);
+      if (player) q = q.eq('event_attendance.user_id', player);
+      return q;
+    };
+    const [first, last] = await Promise.all([
+      base().order('starts_at', { ascending: true }).limit(1),
+      base().order('starts_at', { ascending: false }).limit(1),
+    ]);
+    const f = (first.data?.[0] as { starts_at: string } | undefined)?.starts_at;
+    const l = (last.data?.[0] as { starts_at: string } | undefined)?.starts_at;
+    return f && l ? { first: f, last: l } : null;
+  }, [team.id, kind, fromIso, toIso, player]);
+
   // totali di tutta la squadra, senza nomi (per la media)
   const summary = useData(async () => {
     if (!player || !hasStats) return null;
@@ -167,6 +191,7 @@ export default function StatsScreen() {
         events.reload();
         summary.reload();
         goalsByEvent.reload();
+        dataRange.reload();
       }}
     >
       <Stack.Screen options={{ title: seeAll ? 'Statistiche' : 'Le mie statistiche' }} />
@@ -190,6 +215,7 @@ export default function StatsScreen() {
           events.reload();
           summary.reload();
           goalsByEvent.reload();
+          dataRange.reload();
         }}
       />
       <PastAttendanceModal
@@ -214,14 +240,13 @@ export default function StatsScreen() {
         onChange={setKind}
       />
 
-      <Text style={[styles.label, { marginBottom: 6 }]}>Periodo</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10, flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>
+        <FilterChip label="Stagione" on={period === 'season'} onPress={() => setPeriod('season')} />
         <FilterChip label="Ultimo mese" on={period === 'month'} onPress={() => setPeriod('month')} />
         <FilterChip label="Ultimi 3 mesi" on={period === 'quarter'} onPress={() => setPeriod('quarter')} />
-        <FilterChip label="Stagione" on={period === 'season'} onPress={() => setPeriod('season')} />
         <FilterChip label="Sempre" on={period === 'all'} onPress={() => setPeriod('all')} />
         <FilterChip label="Scegli date" on={period === 'custom'} onPress={() => setPeriod('custom')} />
-      </View>
+      </ScrollView>
       {period === 'custom' && (
         <View style={[styles.row, { gap: 12 }]}>
           <View style={{ flex: 1 }}>
@@ -234,15 +259,24 @@ export default function StatsScreen() {
       )}
 
       {seeAll && rows.length > 0 && (
-        <>
-          <Text style={[styles.label, { marginBottom: 6 }]}>Giocatore</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-            <FilterChip label="Squadra" on={player === null} onPress={() => setPlayer(null)} />
-            {rows.map((r) => (
-              <FilterChip key={r.user_id} label={r.username} on={player === r.user_id} onPress={() => setPlayer(r.user_id)} />
-            ))}
-          </View>
-        </>
+        <View style={{ marginBottom: 10 }}>
+          <PersonPicker
+            label="Chi"
+            people={rows.map((r) => ({ id: r.user_id, name: r.username }))}
+            selected={player ? [player] : []}
+            onChange={(ids) => setPlayer(ids[0] ?? null)}
+            allLabel="Tutta la squadra"
+          />
+        </View>
+      )}
+
+      {dataRange.data && (
+        <View style={[styles.row, { gap: 6, marginBottom: 10 }]}>
+          <Ionicons name="calendar-outline" size={14} color={colors.muted} />
+          <Muted style={{ fontSize: 13, flex: 1 }}>
+            Dati registrati dal {formatDate(dataRange.data.first)} al {formatDate(dataRange.data.last)}
+          </Muted>
+        </View>
       )}
 
       {loading ? (
@@ -391,8 +425,6 @@ function Comparison({
   const theme = useTheme();
   if (!me) return null;
   const mates = rows.filter((r) => r.user_id !== me.user_id);
-  const allOn = mates.length > 0 && mates.every((r) => others.includes(r.user_id));
-  const toggle = (id: string) => onOthers(others.includes(id) ? others.filter((x) => x !== id) : [...others, id]);
   const picked = mates
     .filter((r) => others.includes(r.user_id))
     .sort((a, b) => pct(b.present, b.convocations) - pct(a.present, a.convocations));
@@ -411,15 +443,19 @@ function Comparison({
       <SectionTitle>Confronto</SectionTitle>
       <Card>
         <Text style={[styles.label, { marginBottom: 6 }]}>Compara con</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-          <FilterChip label="Media squadra" on={withAvg} onPress={onToggleAvg} />
+        <View style={{ gap: 8, marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row' }}>
+            <FilterChip label="Media squadra" on={withAvg} onPress={onToggleAvg} />
+          </View>
           {canPickPlayers && mates.length > 0 && (
-            <>
-              <FilterChip label="Tutti" on={allOn} onPress={() => onOthers(allOn ? [] : mates.map((r) => r.user_id))} />
-              {mates.map((r) => (
-                <FilterChip key={r.user_id} label={r.username} on={others.includes(r.user_id)} onPress={() => toggle(r.user_id)} />
-              ))}
-            </>
+            <PersonPicker
+              label="Persone"
+              people={mates.map((r) => ({ id: r.user_id, name: r.username }))}
+              selected={others}
+              onChange={onOthers}
+              multi
+              allLabel="Nessuna"
+            />
           )}
         </View>
 
