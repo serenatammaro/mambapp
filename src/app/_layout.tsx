@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LogBox, Platform, Text, View } from 'react-native';
 import { LaundryPopupHost } from '@/components/LaundryPopup';
 import { colors, HeaderIcon, Loading, styles } from '@/components/ui';
@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
 import { openLaundryDraw } from '@/lib/laundry';
+import { storage } from '@/lib/storage';
 import { watchForUpdates } from '@/lib/updates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/hooks/useTheme';
@@ -42,12 +43,11 @@ function RootNavigator() {
   const { current, loading: teamLoading } = useTeam();
   const userId = session?.user.id;
 
-  usePushSetup(userId);
-
   const ready = !authLoading && !(session && teamLoading);
   const loggedIn = !!session;
   const hasTeam = loggedIn && !!current;
-  useLanding(ready, loggedIn, hasTeam);
+  const pushPending = usePushSetup(userId, ready);
+  useLanding(ready, loggedIn, hasTeam, pushPending);
 
   if (!ready) return <Loading />;
 
@@ -128,7 +128,7 @@ function RootNavigator() {
  * chi non ha ancora una squadra arriva su "La tua squadra". Appena creata la prima squadra si entra direttamente.
  * La guida "Come funziona" non si apre da sola: e' linkata in "La tua squadra" e nella Home.
  */
-function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean) {
+function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean, pushPending: boolean) {
   const pathname = usePathname();
   const previous = useRef<string | null>(null);
 
@@ -147,30 +147,66 @@ function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean) {
       } else if (wasNoTeam) {
         // prima squadra appena creata o approvata: si entra subito
         router.replace('/');
+      } else if (firstCheck && pushPending) {
+        // app aperta toccando una notifica: ci pensa usePushSetup a portare alla pagina giusta
       } else if (!firstCheck || pathname === '/' || pathname === '/guide') {
         // dopo il login o all'apertura dell'app: elenco delle proprie squadre
         router.replace('/my-teams');
       }
     }, 0);
-  }, [ready, loggedIn, hasTeam, pathname]);
+  }, [ready, loggedIn, hasTeam, pathname, pushPending]);
 }
 
-/** Registra il token push e apre la schermata giusta quando si tocca una notifica */
-function usePushSetup(userId: string | undefined) {
-  // squadre sempre aggiornate per il listener (registrato una volta sola)
+// notifiche gia' aperte (la stessa notifica non va riaperta a ogni avvio dell'app)
+const handledPushes = new Set<string>();
+const LAST_PUSH_KEY = 'mambapp.lastPushOpened';
+
+/**
+ * Registra il token push e apre la schermata giusta quando si tocca una notifica.
+ * Funziona anche quando l'app era chiusa e viene aperta dalla notifica: si aspetta che squadre e
+ * pagine siano pronte, si passa alla squadra della notifica e si apre la pagina (es. la convocazione).
+ * Restituisce true mentre c'e' una notifica da aprire.
+ */
+function usePushSetup(userId: string | undefined, ready: boolean) {
+  // squadre sempre aggiornate (la notifica si apre dopo, quando sono caricate)
   const team = useTeam();
   const teamRef = useRef(team);
   useEffect(() => {
     teamRef.current = team;
   }, [team]);
+  const [pending, setPending] = useState<Notifications.NotificationResponse | null>(null);
 
   useEffect(() => {
     if (!userId || Platform.OS === 'web') return;
     registerForPush(userId).then((reason) => {
       if (reason) console.log('[push]', reason);
     });
-    const sub = Notifications.addNotificationResponseReceivedListener(async (response) => {
-      const data = response.notification.request.content.data as Record<string, string>;
+    const take = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const id = response.notification.request.identifier;
+      if (handledPushes.has(id) || storage.getItem(LAST_PUSH_KEY) === id) return;
+      handledPushes.add(id);
+      storage.setItem(LAST_PUSH_KEY, id);
+      setPending(response);
+    };
+    // app aperta (da chiusa) toccando la notifica
+    Notifications.getLastNotificationResponseAsync().then(take).catch(() => {});
+    // app gia' aperta o in background
+    const sub = Notifications.addNotificationResponseReceivedListener(take);
+    return () => sub.remove();
+  }, [userId]);
+
+  useEffect(() => {
+    if (!pending || !ready || !userId) return;
+    // dopo il primo giro di navigazione (useLanding), cosi' la pagina della notifica resta in cima
+    const timer = setTimeout(async () => {
+      setPending(null);
+      try {
+        await Notifications.clearLastNotificationResponseAsync();
+      } catch {
+        // versioni vecchie dell'app: non serve
+      }
+      const data = pending.notification.request.content.data as Record<string, string>;
       // la notifica riguarda un'altra squadra: prima si passa a quella squadra
       const teamId = await teamOfPush(data);
       const { current, memberships, selectTeam } = teamRef.current;
@@ -178,7 +214,7 @@ function usePushSetup(userId: string | undefined) {
         selectTeam(teamId);
       }
       if (data?.request_id) router.push({ pathname: '/superadmin', params: { tab: 'codes' } });
-      else if (data?.type === 'support' && data?.support_id && response.notification.request.content.title?.startsWith('Messaggio'))
+      else if (data?.type === 'support' && data?.support_id && pending.notification.request.content.title?.startsWith('Messaggio'))
         router.push({ pathname: '/superadmin', params: { tab: 'support' } });
       else if (data?.event_id) router.push({ pathname: '/event/[id]', params: { id: data.event_id } });
       else if (data?.type === 'santa') router.push('/secret-santa');
@@ -188,9 +224,11 @@ function usePushSetup(userId: string | undefined) {
       } else if (data?.type === 'fine') router.push('/(tabs)/fines');
       else if (data?.type === 'announcement') router.push('/(tabs)/board');
       else router.push('/notifications');
-    });
-    return () => sub.remove();
-  }, [userId]);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [pending, ready, userId]);
+
+  return !!pending;
 }
 
 /** Squadra a cui si riferisce una notifica push (dai dati che contiene) */
