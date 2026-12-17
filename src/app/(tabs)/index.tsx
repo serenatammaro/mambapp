@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { EventCard } from '@/components/EventCard';
 import { TeamStripe } from '@/components/TeamColors';
 import { TeamLogo } from '@/components/TeamLogo';
+import { UpdateBanner } from '@/components/UpdateBanner';
 import { Button, Card, colors, Empty, Muted, Screen, SectionTitle, styles } from '@/components/ui';
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
@@ -60,6 +61,7 @@ export default function HomeScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
+      <UpdateBanner />
       <View style={{ borderRadius: 14, overflow: 'hidden', backgroundColor: theme.primary, marginBottom: 4 }}>
         <View style={[styles.row, { padding: 14, gap: 14 }]}>
           <TeamLogo uri={team.logo_url} name={team.name} teamColors={team.colors} size={64} />

@@ -20,6 +20,7 @@ import {
 } from '@/lib/importSeason';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { seasonTemplate } from '@/lib/xlsxWrite';
+import { openStore } from '@/lib/appUpdate';
 
 const SITE = 'mambapp.expo.app';
 
@@ -270,10 +271,15 @@ function ImportForm({ teamId, teamName, onClose, onSaved }: { teamId: string; te
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4 }}>
           {!canPickFiles ? (
-            <Muted>
-              Per importare un file dal telefono aggiorna MambApp dall’App Store o da Google Play. Intanto puoi farlo dal computer: apri {SITE} nel
-              browser, entra con il tuo account e vai in Statistiche → «Importa da Excel».
-            </Muted>
+            <>
+              <Muted>
+                Per importare un file dal telefono aggiorna MambApp dall’{Platform.OS === 'ios' ? 'App Store' : 'Google Play'}. Intanto puoi farlo dal
+                computer: apri {SITE} nel browser, entra con il tuo account e vai in Statistiche → «Importa da Excel».
+              </Muted>
+              <View style={{ marginTop: 12 }}>
+                <Button title="Aggiorna l’app" icon="download-outline" onPress={openStore} />
+              </View>
+            </>
           ) : (
             <>
               <Text style={{ color: colors.text, marginBottom: 6 }}>
