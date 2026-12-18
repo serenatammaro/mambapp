@@ -11,7 +11,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { Linking, Platform } from 'react-native';
 
 /** Ultima versione disponibile per i tester Android (test chiuso). */
-export const ANDROID_LATEST = '1.1.0';
+export const ANDROID_LATEST = '1.2.0';
 
 const APP_STORE_ID = '6843831095';
 export const STORE_URL = Platform.select({
