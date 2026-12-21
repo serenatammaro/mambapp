@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Tabs, useFocusEffect } from 'expo-router';
+import { router, Tabs, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ export default function TabsLayout() {
   const { current } = useTeam();
   const unread = useUnreadCount();
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
 
   const headerRight = () => (
     <View style={{ flexDirection: 'row', marginRight: 8 }}>
@@ -51,7 +52,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="board" options={{ title: 'Bacheca', tabBarIcon: tabIcon('megaphone-outline') }} />
     </Tabs>
     {/* a Natale Babbo Natale o una renna si affacciano ogni tanto sopra la barra in basso */}
-    <XmasVisitor bottom={insets.bottom + 62} />
+    <XmasVisitor bottom={insets.bottom + 62} active={focused} />
     </View>
   );
 }

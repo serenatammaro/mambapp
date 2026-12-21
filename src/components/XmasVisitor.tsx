@@ -4,7 +4,7 @@
 // Non compaiono se il telefono ha attivo "Riduci movimento".
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { playSound } from '@/lib/sounds';
@@ -105,7 +105,11 @@ function ReindeerFace({ size }: { size: number }) {
   );
 }
 
-export function XmasVisitor({ bottom = 70 }: { bottom?: number }) {
+/**
+ * `active` = le schede principali sono in primo piano. Se sopra c'e' un'altra pagina (es. "Le tue squadre")
+ * la visita si rimanda: prima le campanelle suonavano ma Babbo Natale restava nascosto sotto la pagina.
+ */
+export function XmasVisitor({ bottom = 70, active = true }: { bottom?: number; active?: boolean }) {
   const { width } = useWindowDimensions();
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [visit, setVisit] = useState<{ who: Who; side: 'left' | 'right'; key: number } | null>(null);
@@ -114,6 +118,10 @@ export function XmasVisitor({ bottom = 70 }: { bottom?: number }) {
   const [bob] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastJoke = useRef(-1);
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion, () => setReduceMotion(false));
@@ -129,11 +137,16 @@ export function XmasVisitor({ bottom = 70 }: { bottom?: number }) {
   /** prossima visita fra un po' */
   const schedule = useCallback((delay: number) => {
     clear();
-    timer.current = setTimeout(() => {
-      if (!isSantaSeason()) return;
-      setJoke(null);
-      setVisit({ who: Math.random() < 0.5 ? 'santa' : 'reindeer', side: Math.random() < 0.5 ? 'left' : 'right', key: Date.now() });
-    }, delay);
+    const wait = (ms: number) => {
+      timer.current = setTimeout(() => {
+        if (!isSantaSeason()) return;
+        // pagina coperta o app in background: si riprova fra poco, senza suonare
+        if (!activeRef.current || AppState.currentState !== 'active') return wait(15_000);
+        setJoke(null);
+        setVisit({ who: Math.random() < 0.5 ? 'santa' : 'reindeer', side: Math.random() < 0.5 ? 'left' : 'right', key: Date.now() });
+      }, ms);
+    };
+    wait(delay);
   }, []);
 
   /** se ne va (scivolando fuori) e programma la prossima visita */
@@ -171,7 +184,8 @@ export function XmasVisitor({ bottom = 70 }: { bottom?: number }) {
     return () => wobble.stop();
   }, [visit, slide, bob, leave]);
 
-  if (!visit) return null;
+  // se sopra si apre un'altra pagina mentre e' affacciato non si vede (se ne va da solo poco dopo)
+  if (!visit || !active) return null;
 
   const left = visit.side === 'left';
   const hidden = left ? -SIZE - 10 : SIZE + 10;

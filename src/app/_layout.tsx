@@ -213,14 +213,18 @@ function usePushSetup(userId: string | undefined, ready: boolean) {
       if (teamId && teamId !== current?.team_id && memberships.some((m) => m.team_id === teamId && m.status === 'active')) {
         selectTeam(teamId);
       }
+      // notifica di una squadra: si entra nella squadra (non si resta su "Le tue squadre"),
+      // poi si apre la pagina giusta sopra la Home
+      if (teamId) router.navigate('/');
       if (data?.request_id) router.push({ pathname: '/superadmin', params: { tab: 'codes' } });
       else if (data?.type === 'support' && data?.support_id && pending.notification.request.content.title?.startsWith('Messaggio'))
         router.push({ pathname: '/superadmin', params: { tab: 'support' } });
       else if (data?.event_id) router.push({ pathname: '/event/[id]', params: { id: data.event_id } });
       else if (data?.type === 'santa') router.push('/secret-santa');
       else if (data?.type === 'laundry') {
-        // invece di una pagina compare la lavatrice; se l'estrazione e' stata rifatta si va alla pagina
-        if (!data.laundry_id || !(await openLaundryDraw(data.laundry_id, userId))) router.push('/laundry');
+        // si apre la pagina della lavandaia e, sopra, la lavatrice con l'estrazione
+        router.push('/laundry');
+        if (data.laundry_id) await openLaundryDraw(data.laundry_id, userId);
       } else if (data?.type === 'fine') router.push('/(tabs)/fines');
       else if (data?.type === 'announcement') router.push('/(tabs)/board');
       else router.push('/notifications');

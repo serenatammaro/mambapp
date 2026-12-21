@@ -69,9 +69,10 @@ export default function NotificationsScreen() {
     else if (n.data?.event_id) router.push({ pathname: '/event/[id]', params: { id: n.data.event_id } });
     else if (n.type === 'santa') router.push('/secret-santa');
     else if (n.type === 'laundry') {
-      // invece di una pagina compare la lavatrice; se l'estrazione e' stata rifatta si va alla pagina
+      // si apre la pagina della lavandaia e, sopra, la lavatrice con l'estrazione
       const id = (n.data as { laundry_id?: string } | null)?.laundry_id;
-      if (!id || !(await openLaundryDraw(id, n.user_id))) router.push('/laundry');
+      router.push('/laundry');
+      if (id) await openLaundryDraw(id, n.user_id);
     }
     else if (n.type === 'fine') router.push('/(tabs)/fines');
     else if (n.type === 'announcement') router.push('/(tabs)/board');
