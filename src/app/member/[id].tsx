@@ -6,13 +6,13 @@ import { Badge, Button, Card, colors, confirmAction, Field, Loading, Muted, Scre
 import { unwrap, useData } from '@/hooks/useData';
 import { Avatar } from '@/components/Avatar';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
+import { POSITIONS_BY_FAMILY, useSportTerms } from '@/lib/sport';
 import { formatDate, formatEuro } from '@/lib/format';
 import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { Fine, Position, POSITION_LABELS, roleLabels, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 
-const POSITIONS = Object.keys(POSITION_LABELS) as Position[];
 
 export default function MemberScreen() {
   const theme = useTheme();
@@ -125,6 +125,9 @@ function MemberEditor({
   onSaved: () => void;
 }) {
   const theme = useTheme();
+  const { family } = useSportTerms();
+  // ruoli dello sport della squadra (piu' quello gia' scelto, se la squadra ha cambiato sport)
+  const positions = [...POSITIONS_BY_FAMILY[family], ...(member.position && !POSITIONS_BY_FAMILY[family].includes(member.position) ? [member.position] : [])];
   const [number, setNumber] = useState(member.jersey_number?.toString() ?? '');
   const [position, setPosition] = useState<Position | null>(member.position);
   const [roles, setRoles] = useState<Record<RoleKey, boolean>>({
@@ -151,9 +154,9 @@ function MemberEditor({
     <>
       <SectionTitle>Modifica</SectionTitle>
       <Field label="Numero di maglia" value={number} onChangeText={setNumber} keyboardType="number-pad" maxLength={2} />
-      <Muted style={{ marginBottom: 6 }}>Ruolo in campo</Muted>
+      <Muted style={{ marginBottom: 6 }}>{family === 'basket' ? 'Ruolo' : 'Ruolo in campo'}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-        {POSITIONS.map((p) => (
+        {positions.map((p) => (
           <Button
             key={p}
             small

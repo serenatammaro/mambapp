@@ -11,6 +11,7 @@ import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useFeature } from '@/lib/plans';
+import { sportTerms } from '@/lib/sport';
 import { currentDraw, dayName, formatLaundryDay, LaundryDraw } from '@/lib/laundry';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
@@ -174,7 +175,7 @@ export default function HomeScreen() {
             <Ionicons name="stats-chart" size={24} color={theme.primary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{perms.canManageTeam ? 'Statistiche' : 'Le mie statistiche'}</Text>
-              <Muted>Presenze, risultati e gol di allenamenti, partite e amichevoli</Muted>
+              <Muted>Presenze, risultati e {sportTerms(team.sport).Unit.toLowerCase()} di allenamenti, partite e amichevoli</Muted>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.muted} />
           </View>

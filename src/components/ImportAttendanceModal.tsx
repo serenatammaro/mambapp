@@ -21,6 +21,7 @@ import {
 import { errorMessage, supabase } from '@/lib/supabase';
 import { seasonTemplate } from '@/lib/xlsxWrite';
 import { openStore } from '@/lib/appUpdate';
+import { useSportTerms } from '@/lib/sport';
 
 const SITE = 'mambapp.expo.app';
 
@@ -85,6 +86,8 @@ type Loaded =
 
 function ImportForm({ teamId, teamName, onClose, onSaved }: { teamId: string; teamName: string; onClose: () => void; onSaved: () => void }) {
   const theme = useTheme();
+  const terms = useSportTerms();
+  const basket = terms.family === 'basket';
   const isWeb = Platform.OS === 'web';
   const todayIso = isoDay(new Date());
   const [members, setMembers] = useState<Member[]>([]);
@@ -122,7 +125,7 @@ function ImportForm({ teamId, teamName, onClose, onSaved }: { teamId: string; te
   }, [teamId]);
 
   function downloadTemplate() {
-    const bytes = seasonTemplate(teamName, members.map((m) => m.username));
+    const bytes = seasonTemplate(teamName, members.map((m) => m.username), terms.family === 'basket');
     const blob = new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -283,10 +286,10 @@ function ImportForm({ teamId, teamName, onClose, onSaved }: { teamId: string; te
           ) : (
             <>
               <Text style={{ color: colors.text, marginBottom: 6 }}>
-                Carica la stagione: <Text style={{ fontWeight: '700' }}>presenze agli allenamenti, partite e amichevoli con risultato, convocate e marcatrici</Text>.
+                Carica la stagione: <Text style={{ fontWeight: '700' }}>presenze agli allenamenti, partite e amichevoli con risultato, {basket ? 'convocati e punti' : 'convocate e marcatrici'}</Text>.
               </Text>
               <Muted style={{ fontSize: 13 }}>• Va bene il tuo file così com’è: le tab con le persone sulle righe e le date sulle colonne vengono riconosciute da sole.</Muted>
-              <Muted style={{ fontSize: 13 }}>• Oppure scarica il modello di MambApp, con le tab Partite, Allenamenti, Convocate e Marcatrici già pronte.</Muted>
+              <Muted style={{ fontSize: 13 }}>• Oppure scarica il modello di MambApp, con le tab Partite, Allenamenti, {basket ? 'Convocati e Punti' : 'Convocate e Marcatrici'} già pronte.</Muted>
               <Muted style={{ fontSize: 13, marginBottom: 10 }}>• Prima di importare vedi tutto in anteprima e puoi correggere.</Muted>
               {isWeb ? (
                 <Button title="Scarica il modello Excel" icon="download-outline" variant="secondary" onPress={downloadTemplate} />
@@ -402,12 +405,12 @@ function ImportForm({ teamId, teamName, onClose, onSaved }: { teamId: string; te
                             {m.opponent ? `vs ${m.opponent}` : m.title}
                           </Text>
                           <Muted style={{ fontSize: 12 }}>
-                            {formatIso(m.date)} · {m.type === 'friendly' ? 'Amichevole' : m.title || 'Partita'} · {m.entries.size} convocate
-                            {fileGoals ? ` · ${fileGoals} gol di marcatrici` : ''}
+                            {formatIso(m.date)} · {m.type === 'friendly' ? 'Amichevole' : m.title || 'Partita'} · {m.entries.size} {basket ? 'convocati' : 'convocate'}
+                            {fileGoals ? ` · ${fileGoals} ${terms.unit(fileGoals)} delle persone` : ''}
                           </Muted>
-                          {tooMany && <Text style={{ color: colors.danger, fontSize: 12 }}>Le marcatrici hanno più gol del risultato: inverti il punteggio?</Text>}
+                          {tooMany && <Text style={{ color: colors.danger, fontSize: 12 }}>Le persone hanno più {terms.Unit.toLowerCase()} del risultato: inverti il punteggio?</Text>}
                           {m.scoreGuessed && gf !== null && !tooMany && (
-                            <Text style={{ color: '#B26A00', fontSize: 12 }}>Controlla: non so se il primo numero sono i nostri gol.</Text>
+                            <Text style={{ color: '#B26A00', fontSize: 12 }}>Controlla: non so se il primo numero è il nostro punteggio.</Text>
                           )}
                         </View>
                         {gf !== null ? (

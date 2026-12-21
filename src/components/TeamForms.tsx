@@ -1,13 +1,14 @@
 // Form riutilizzabili: crea squadra / entra con codice invito
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Sport, SPORT_LABELS } from '@/lib/types';
+import { Sport } from '@/lib/types';
 import { CodeRequestForm, useMyCodeRequest } from './CodeRequest';
 import { TeamColorPicker } from './TeamColors';
+import { SportPicker } from '@/components/SportPicker';
 import { LogoField } from './TeamLogo';
 import { pickLogo, PreparedLogo, uploadTeamLogo } from '@/lib/logo';
 import { Button, Card, Field, Muted, Segmented, showMessage, styles } from './ui';
@@ -38,8 +39,6 @@ export function JoinTeamForm({ onDone }: { onDone?: () => void }) {
     </Card>
   );
 }
-
-const SPORT_OPTIONS = (Object.keys(SPORT_LABELS) as Sport[]).map((s) => ({ value: s, label: SPORT_LABELS[s].replace('Calcio ', '') }));
 
 export function CreateTeamForm({
   onDone,
@@ -153,10 +152,7 @@ export function CreateTeamForm({
         <CodeRequestForm teamName={teamName} request={request} status={status} onSent={reloadRequest} />
       ) : (
         <>
-      <View>
-        <Muted style={{ marginBottom: 6 }}>Tipo di calcio</Muted>
-        <Segmented options={SPORT_OPTIONS} value={sport} onChange={setSport} />
-      </View>
+      <SportPicker value={sport} onChange={setSport} />
       <TeamColorPicker value={teamColors} onChange={setTeamColors} />
       <LogoField
         uri={logo?.uri}

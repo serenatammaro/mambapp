@@ -11,7 +11,7 @@ export type SheetKind = 'training' | 'matchAttendance' | 'goals' | 'matchList' |
 export const SHEET_KIND_LABELS: Record<SheetKind, string> = {
   training: 'Presenze allenamenti',
   matchAttendance: 'Convocate / presenze partite',
-  goals: 'Marcatrici (gol)',
+  goals: 'Marcatori (gol o punti)',
   matchList: 'Elenco partite e risultati',
   calendar: 'Calendario con risultati',
   ignore: 'Non importare',
@@ -133,7 +133,7 @@ export const formatIso = (iso: string) => {
 
 /** Risultato "3-1" nel testo (l'ultimo trovato) */
 function scoreIn(text: string): [number, number] | null {
-  const all = [...text.matchAll(/(?:^|[^\d/])(\d{1,2})\s*[-–:]\s*(\d{1,2})(?![\d/])/g)];
+  const all = [...text.matchAll(/(?:^|[^\d/])(\d{1,3})\s*[-–:]\s*(\d{1,3})(?![\d/])/g)];
   const m = all[all.length - 1];
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
@@ -249,8 +249,8 @@ function readList(rows: string[][]): ListRow[] | null {
     const head = (rows[h] ?? []).map((c) => norm(c ?? ''));
     const iDate = head.indexOf('data');
     const iOpp = head.findIndex((c) => ['avversario', 'avversaria', 'avversari', 'squadra avversaria'].includes(c));
-    const iGf = head.findIndex((c) => ['gol fatti', 'gol nostri', 'fatti', 'reti fatte'].includes(c));
-    const iGa = head.findIndex((c) => ['gol subiti', 'gol loro', 'subiti', 'reti subite'].includes(c));
+    const iGf = head.findIndex((c) => ['gol fatti', 'gol nostri', 'fatti', 'reti fatte', 'punti fatti', 'punti nostri'].includes(c));
+    const iGa = head.findIndex((c) => ['gol subiti', 'gol loro', 'subiti', 'reti subite', 'punti subiti', 'punti loro'].includes(c));
     if (iDate < 0 || (iOpp < 0 && iGf < 0)) continue;
     const iType = head.findIndex((c) => ['tipo', 'evento'].includes(c));
     const iTitle = head.findIndex((c) => ['titolo', 'competizione', 'giornata', 'nome'].includes(c));
@@ -260,7 +260,7 @@ function readList(rows: string[][]): ListRow[] | null {
       const date = cellDate(row[iDate]) ?? parseDay(row[iDate] ?? '');
       if (!date) continue;
       const t = norm(row[iType] ?? '');
-      const num = (i: number) => (i >= 0 && /^\d{1,2}$/.test((row[i] ?? '').trim()) ? Number(row[i]) : null);
+      const num = (i: number) => (i >= 0 && /^\d{1,3}$/.test((row[i] ?? '').trim()) ? Number(row[i]) : null);
       const gf = num(iGf);
       const ga = num(iGa);
       out.push({
@@ -290,7 +290,7 @@ function readCalendar(rows: string[][]): CalendarEntry[] {
       let away = '';
       for (let k = c + 3; k <= c + 4 && !away; k++) if ((next[k] ?? '').trim() && !/^\d+$/.test(next[k].trim())) away = next[k].trim();
       if (!home || !away) continue;
-      const n = (v: string | undefined) => (/^\d{1,2}$/.test((v ?? '').trim()) ? Number(v) : null);
+      const n = (v: string | undefined) => (/^\d{1,3}$/.test((v ?? '').trim()) ? Number(v) : null);
       out.push({ date, home, away, hg: n(next[c + 1]), ag: n(next[c + 2]), label: (rows[r - 1]?.[c] ?? '').trim() });
     }
   }
@@ -325,7 +325,7 @@ export function analyzeWorkbook(sheets: { name: string; rows: string[][] }[], to
     const labelled = grid.columns.some((c) => c.label && (parseLabel(c.label).type || scoreIn(c.label)));
     const guess: SheetKind = !marks
       ? 'ignore'
-      : /marcat|gol|reti|cannonier/.test(n)
+      : /marcat|gol|reti|cannonier|punti|realizzat|tabellin/.test(n)
         ? 'goals'
         : /allen/.test(n)
           ? 'training'

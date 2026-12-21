@@ -4,6 +4,7 @@ import { StackedBar } from '@/components/DonutChart';
 import { Card, colors, Loading, Muted, SectionTitle, styles } from '@/components/ui';
 import { useData } from '@/hooks/useData';
 import { useTheme } from '@/hooks/useTheme';
+import { useSportTerms } from '@/lib/sport';
 import { formatDate } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { GAME_OUTCOME_LABELS, gameOutcome, OUTCOME_COLORS, TeamEvent } from '@/lib/types';
@@ -49,6 +50,7 @@ export function GoalStats({
   kindWord: string;
 }) {
   const theme = useTheme();
+  const t = useSportTerms();
   const { data, loading } = useData(async () => {
     let q = supabase
       .from('events')
@@ -77,7 +79,7 @@ export function GoalStats({
   if (!games.length && !goals.length) {
     return (
       <>
-        <SectionTitle>Risultati e gol</SectionTitle>
+        <SectionTitle>{t.resultsTitle}</SectionTitle>
         <Muted style={{ marginBottom: 8 }}>
           Nessun risultato inserito per {kindWord} in questo periodo. Admin e mister lo inseriscono dalla pagina della partita.
         </Muted>
@@ -104,14 +106,14 @@ export function GoalStats({
 
   return (
     <>
-      <SectionTitle>Risultati e gol</SectionTitle>
+      <SectionTitle>{t.resultsTitle}</SectionTitle>
       {player && (
         <Card style={{ backgroundColor: theme.primaryLight }}>
-          <Text style={[styles.cardTitle, { marginBottom: 6 }]}>⚽ {playerName}</Text>
+          <Text style={[styles.cardTitle, { marginBottom: 6 }]}>{t.ball} {playerName}</Text>
           <View style={[styles.row, { gap: 18, flexWrap: 'wrap' }]}>
-            <Big value={String(myGoals)} label="gol" />
+            <Big value={String(myGoals)} label={t.unit(myGoals)} />
             {myPres !== undefined && <Big value={String(myPres)} label={myPres === 1 ? 'presenza' : 'presenze'} />}
-            {myPres ? <Big value={avg(myGoals, myPres)} label="gol a presenza" /> : null}
+            {myPres ? <Big value={avg(myGoals, myPres)} label={`${t.Unit.toLowerCase()} a presenza`} /> : null}
             <Big value={String(myGames)} label={myGames === 1 ? 'partita a segno' : 'partite a segno'} />
           </View>
         </Card>
@@ -123,14 +125,14 @@ export function GoalStats({
             {games.length} {games.length === 1 ? 'risultato' : 'risultati'}
           </Text>
           <View style={[styles.row, { gap: 18, flexWrap: 'wrap', marginBottom: 10 }]}>
-            {(['win', 'draw', 'loss'] as const).map((k) => (
+            {(t.draws || count.draw ? (['win', 'draw', 'loss'] as const) : (['win', 'loss'] as const)).map((k) => (
               <Big key={k} value={String(count[k])} label={k === 'win' ? 'vinte' : k === 'draw' ? 'pareggi' : 'perse'} color={OUTCOME_COLORS[k]} />
             ))}
           </View>
           <StackedBar parts={(['win', 'draw', 'loss'] as const).map((k) => ({ value: count[k], color: OUTCOME_COLORS[k] }))} />
           <View style={[styles.row, { gap: 18, flexWrap: 'wrap', marginTop: 12 }]}>
-            <Big value={String(gf)} label="gol fatti" />
-            <Big value={String(ga)} label="gol subiti" />
+            <Big value={String(gf)} label={t.scored} />
+            <Big value={String(ga)} label={t.conceded} />
             <Big value={`${gf - ga > 0 ? '+' : ''}${gf - ga}`} label="differenza" />
             <Big value={avg(gf, games.length)} label="fatti a partita" />
             <Big value={avg(ga, games.length)} label="subiti a partita" />
@@ -140,7 +142,7 @@ export function GoalStats({
 
       {ranking.length > 0 && (
         <Card>
-          <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Classifica marcatrici</Text>
+          <Text style={[styles.cardTitle, { marginBottom: 8 }]}>{t.ranking}</Text>
           {ranking.map((r, i) => {
             const pres = presences[r.user_id];
             return (
@@ -159,7 +161,7 @@ export function GoalStats({
           })}
           {gf > ranking.reduce((s, r) => s + r.goals, 0) && (
             <Muted style={{ fontSize: 12, marginTop: 6 }}>
-              Altri {gf - ranking.reduce((s, r) => s + r.goals, 0)} gol sono di persone non in app o autogol.
+              Altri {gf - ranking.reduce((s, r) => s + r.goals, 0)}: {t.others}.
             </Muted>
           )}
         </Card>
@@ -173,7 +175,7 @@ export function GoalStats({
             const scorers = goals
               .filter((r) => r.event_id === g.id)
               .sort((a, b) => b.goals - a.goals)
-              .map((r) => `${names[r.user_id] ?? 'Ex giocatore'}${r.goals > 1 ? ` ×${r.goals}` : ''}`);
+              .map((r) => `${names[r.user_id] ?? 'Ex giocatore'}${t.family === 'basket' ? ` ${r.goals}` : r.goals > 1 ? ` ×${r.goals}` : ''}`);
             return (
               <Pressable key={g.id} onPress={() => router.push({ pathname: '/event/[id]', params: { id: g.id } })}>
                 <View style={[styles.card, { paddingVertical: 10 }]}>
@@ -195,7 +197,7 @@ export function GoalStats({
                       <Muted style={{ fontSize: 11 }}>{GAME_OUTCOME_LABELS[o]}</Muted>
                     </View>
                   </View>
-                  {scorers.length > 0 && <Muted style={{ fontSize: 12, marginTop: 4 }}>⚽ {scorers.join(', ')}</Muted>}
+                  {scorers.length > 0 && <Muted style={{ fontSize: 12, marginTop: 4 }}>{t.ball} {scorers.join(', ')}</Muted>}
                 </View>
               </Pressable>
             );

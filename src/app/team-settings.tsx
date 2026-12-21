@@ -2,17 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Share, Switch, Text, View } from 'react-native';
-import { Button, Card, colors, confirmAction, Field, Muted, Screen, SectionTitle, Segmented, showMessage, styles } from '@/components/ui';
+import { Button, Card, colors, confirmAction, Field, Muted, Screen, SectionTitle, showMessage, styles } from '@/components/ui';
 import { TeamColorPicker } from '@/components/TeamColors';
+import { SportPicker } from '@/components/SportPicker';
 import { LogoField } from '@/components/TeamLogo';
 import { pickLogo, removeTeamLogo, uploadTeamLogo } from '@/lib/logo';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { PLAN_DESCRIPTIONS, PLAN_LABELS } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Sport, SPORT_LABELS } from '@/lib/types';
+import { Sport } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
-
-const SPORT_OPTIONS = (Object.keys(SPORT_LABELS) as Sport[]).map((s) => ({ value: s, label: SPORT_LABELS[s].replace('Calcio ', '') }));
 
 export default function TeamSettingsScreen() {
   const theme = useTheme();
@@ -137,8 +136,7 @@ export default function TeamSettingsScreen() {
         onRemove={deleteLogo}
       />
       <Field label="Nome" value={name} onChangeText={setName} />
-      <Muted style={{ marginBottom: 6 }}>Tipo di calcio</Muted>
-      <Segmented options={SPORT_OPTIONS} value={sport} onChange={setSport} />
+      <SportPicker value={sport} onChange={setSport} />
       <TeamColorPicker value={teamColors} onChange={setTeamColors} />
       <Button title="Salva" icon="save-outline" onPress={save} />
 

@@ -33,7 +33,7 @@ const SECTIONS: Section[] = [
     title: 'Creare una nuova squadra',
     steps: [
       'Per creare una squadra serve un codice di creazione. In “Crea una nuova squadra” scegli “Richiedi un codice”, scrivi il nome della squadra e invia: quando il codice è pronto ricevi una notifica e lo trovi già inserito. Se ce l’hai già, scegli “Ho già un codice”.',
-      'Registrati, poi in “Crea una nuova squadra” inserisci il codice, il nome, il tipo di calcio (5, 7, 8 o 11), i colori e, se vuoi, il logo.',
+      'Registrati, poi in “Crea una nuova squadra” inserisci il codice, il nome, lo sport (calcio a 5, 7, 8 o 11, basket o basket 3x3), i colori e, se vuoi, il logo. Lo sport si può cambiare dopo in Impostazioni squadra.',
       'Diventi automaticamente Admin, Mister ed Esattore: potrai poi passare i ruoli ad altri.',
       'Condividi il codice invito che trovi nella scheda Rosa e approva le richieste che arrivano.',
     ],
@@ -70,6 +70,7 @@ const SECTIONS: Section[] = [
       'Si inseriscono i gol fatti e subiti e, con + e −, i gol di ogni marcatrice o marcatore (in alto chi era presente; “Mostra tutta la squadra” per gli altri).',
       'I gol di chi non è in app o gli autogol non vanno assegnati: contano solo nel risultato.',
       'Tutta la squadra vede il risultato nella pagina della partita e nel calendario (verde vinta, giallo pareggio, rosso persa).',
+      'Basket: al posto dei gol si inseriscono i punti, della squadra e di ogni persona; il numero si può anche scrivere direttamente toccandolo.',
     ],
   },
   {
@@ -131,7 +132,7 @@ const SECTIONS: Section[] = [
     icon: 'swap-horizontal-outline',
     title: 'Più squadre',
     steps: [
-      'Puoi far parte di più squadre (es. calcio a 5 e a 11), con ruoli diversi in ognuna.',
+      'Puoi far parte di più squadre (es. calcio a 5 e basket), con ruoli diversi in ognuna.',
       'Entra in un’altra squadra dal Profilo con il suo codice invito.',
       'Passi da una squadra all’altra dalla Home o dal Profilo: colori, logo e dati cambiano di conseguenza.',
     ],

@@ -1,8 +1,10 @@
 // Tipi che rispecchiano le tabelle in supabase/migrations/
 
 export type MemberStatus = 'pending' | 'active';
-export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11';
-export type Position = 'portiere' | 'difensore' | 'centrocampista' | 'attaccante' | 'universale';
+export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11' | 'basket5' | 'basket3';
+export type Position =
+  | 'portiere' | 'difensore' | 'centrocampista' | 'attaccante' | 'universale'
+  | 'playmaker' | 'guardia' | 'ala' | 'ala_grande' | 'centro';
 export type EventType = 'match' | 'training' | 'friendly' | 'retreat' | 'social';
 export type AttendanceResponse = 'pending' | 'yes' | 'no';
 
@@ -173,6 +175,8 @@ export const SPORT_LABELS: Record<Sport, string> = {
   calcio7: 'Calcio a 7',
   calcio8: 'Calcio a 8',
   calcio11: 'Calcio a 11',
+  basket5: 'Basket',
+  basket3: 'Basket 3x3',
 };
 
 export const POSITION_LABELS: Record<Position, string> = {
@@ -181,6 +185,11 @@ export const POSITION_LABELS: Record<Position, string> = {
   centrocampista: 'Centrocampista',
   attaccante: 'Attaccante',
   universale: 'Universale',
+  playmaker: 'Playmaker',
+  guardia: 'Guardia',
+  ala: 'Ala',
+  ala_grande: 'Ala grande',
+  centro: 'Centro',
 };
 
 export const EVENT_LABELS: Record<EventType, string> = {

@@ -13,6 +13,7 @@ import { Badge, Button, Card, colors, Empty, Loading, Muted, Screen, SectionTitl
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
+import { sportTerms, useSportTerms } from '@/lib/sport';
 import { OUTCOME_LABELS, STAT_ITEMS, StatKey, statusOf } from '@/lib/attendance';
 import { formatDate } from '@/lib/format';
 import { useFeature } from '@/lib/plans';
@@ -56,6 +57,7 @@ export default function StatsScreen() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ user?: string }>();
   const { team, membership, perms } = useCurrentTeam();
+  const terms = sportTerms(team.sport);
   const seeAll = perms.canManageTeam;
   const hasStats = useFeature('stats');
   const [kind, setKind] = useState<Kind>('training');
@@ -381,7 +383,7 @@ export default function StatsScreen() {
 
       <Muted style={{ marginTop: 16, fontSize: 12 }}>
         Contano solo gli eventi già iniziati a cui si era convocati. «Assenze segnate» e «Ritiri all’ultimo» li segnano admin e mister
-        dalla pagina dell’evento.{kind !== 'training' ? ' Risultato e marcatori si inseriscono dalla pagina della partita.' : ''}
+        dalla pagina dell’evento.{kind !== 'training' ? ` Risultato e ${terms.scorersWord} si inseriscono dalla pagina della partita.` : ''}
       </Muted>
     </Screen>
   );
@@ -502,6 +504,7 @@ const STAT_BADGE: Record<StatKey, { text: string; tone: 'success' | 'danger' | '
 
 function EventLine({ r, goals }: { r: EventRow; goals: number }) {
   const s = statusOf(r);
+  const terms = useSportTerms();
   return (
     <Pressable onPress={() => router.push({ pathname: '/event/[id]', params: { id: r.event.id } })}>
       <View style={[styles.card, { paddingVertical: 10 }]}>
@@ -515,7 +518,7 @@ function EventLine({ r, goals }: { r: EventRow; goals: number }) {
           </View>
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
             <Badge text={STAT_BADGE[s].text} tone={STAT_BADGE[s].tone} />
-            {goals > 0 && <Text style={{ fontWeight: '700', color: colors.text }}>⚽ {goals} gol</Text>}
+            {goals > 0 && <Text style={{ fontWeight: '700', color: colors.text }}>{terms.ball} {goals} {terms.unit(goals)}</Text>}
           </View>
         </View>
         {r.outcome ? (

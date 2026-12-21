@@ -19,7 +19,7 @@ export default function PrivacyScreen() {
       <Muted style={{ marginTop: -8, marginBottom: 12 }}>Ultimo aggiornamento: {UPDATED}</Muted>
 
       <P>
-        MambApp è un’app gratuita per gestire la vita interna di una squadra di calcio: rosa, calendario, convocazioni,
+        MambApp è un’app gratuita per gestire la vita interna di una squadra sportiva (calcio, basket e altri sport di squadra): rosa, calendario, convocazioni,
         multe interne, bacheca e notifiche. Raccogliamo solo i dati che servono a farla funzionare.
       </P>
 

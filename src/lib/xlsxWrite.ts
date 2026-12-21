@@ -75,7 +75,13 @@ export function buildXlsx(sheets: SheetSpec[]): Uint8Array {
 }
 
 /** Modello della stagione di MambApp, con i nomi della squadra gia' inseriti */
-export function seasonTemplate(teamName: string, names: string[]): Uint8Array {
+export function seasonTemplate(teamName: string, names: string[], basket = false): Uint8Array {
+  // per il basket: punti invece di gol, parole neutre
+  const U = basket ? 'Punti' : 'Gol';
+  const u = basket ? 'punti' : 'gol';
+  const scorersTab = basket ? 'Punti' : 'Marcatrici';
+  const playedTab = basket ? 'Convocati' : 'Convocate';
+  const person = basket ? 'Giocatore' : 'Giocatrice';
   const people = names.length ? names : ['Nome Cognome'];
   const dateCols = 30;
   const placeholders = (n: number) => Array.from({ length: n }, () => 'gg/mm/aaaa');
@@ -108,31 +114,31 @@ export function seasonTemplate(teamName: string, names: string[]): Uint8Array {
         ['Le celle vuote prima della prima presenza di una persona non contano (non era ancora in squadra).'],
         [''],
         ['Tab «Partite»'],
-        ['Una riga per partita o amichevole: Data, Tipo (Partita o Amichevole), Avversario, Gol fatti, Gol subiti, Titolo (facoltativo, es. 1ª giornata).'],
-        ['Gol fatti = i gol della nostra squadra, Gol subiti = quelli dell’avversario (non importa chi giocava in casa).'],
-        ['Esempio: 16/10/2026 | Partita | Marca | 1 | 7 | 1ª giornata'],
-        ['Se non conosci il risultato lascia vuoti i gol.'],
+        [`Una riga per partita o amichevole: Data, Tipo (Partita o Amichevole), Avversario, ${U} fatti, ${U} subiti, Titolo (facoltativo, es. 1ª giornata).`],
+        [`${U} fatti = quelli della nostra squadra, ${U} subiti = quelli dell’avversario (non importa chi giocava in casa).`],
+        [basket ? 'Esempio: 16/10/2026 | Partita | Virtus | 78 | 71 | 1ª giornata' : 'Esempio: 16/10/2026 | Partita | Marca | 1 | 7 | 1ª giornata'],
+        [`Se non conosci il risultato lascia vuoti i ${u}.`],
         [''],
-        ['Tab «Convocate»'],
+        [`Tab «${playedTab}»`],
         ['Come gli allenamenti: una colonna per partita con la stessa data della tab «Partite», 1 per chi ha giocato.'],
-        ['Qui la cella vuota significa «non convocata».'],
+        [basket ? 'Qui la cella vuota significa «non convocato».' : 'Qui la cella vuota significa «non convocata».'],
         ['Puoi anche scrivere nella prima riga il tipo e l’avversario (es. «Amichevole Sporting») invece di usare la tab «Partite».'],
-        ['I risultati e le marcatrici si possono inserire o correggere anche dopo, dalla pagina della partita in MambApp.'],
+        [`I risultati e i ${basket ? 'punti delle persone' : 'marcatori'} si possono inserire o correggere anche dopo, dalla pagina della partita in MambApp.`],
         [''],
-        ['Tab «Marcatrici»'],
-        ['Una colonna per partita (stessa data della tab «Partite»): nella cella il numero di gol segnati da quella persona.'],
-        ['Il totale delle marcatrici di una partita non può superare i gol fatti; i gol di chi non è in app contano solo nel risultato.'],
+        [`Tab «${scorersTab}»`],
+        [`Una colonna per partita (stessa data della tab «Partite»): nella cella i ${u} segnati da quella persona.`],
+        [`Il totale di una partita non può superare i ${u} fatti; quelli di chi non è in app contano solo nel risultato.`],
       ],
     },
     {
       name: 'Partite',
-      rows: [['Data', 'Tipo', 'Avversario', 'Gol fatti', 'Gol subiti', 'Titolo']],
+      rows: [['Data', 'Tipo', 'Avversario', `${U} fatti`, `${U} subiti`, 'Titolo']],
       widths: [14, 14, 28, 11, 11, 22],
       boldRows: [0],
       freeze: { rows: 1, cols: 0 },
     },
-    grid('Allenamenti', 'Giocatrice'),
-    grid('Convocate', 'Giocatrice'),
-    grid('Marcatrici', 'Giocatrice'),
+    grid('Allenamenti', person),
+    grid(playedTab, person),
+    grid(scorersTab, person),
   ]);
 }

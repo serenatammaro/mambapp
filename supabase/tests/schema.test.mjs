@@ -279,7 +279,7 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   const sc = (list) => JSON.stringify(list);
   ok(!!(await denied(mister, `select set_event_result($1,2,1,'[]')`, [t1])), 'niente risultato per gli allenamenti');
   ok(!!(await denied(p1, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: p1, goals: 2 }])])), 'il giocatore non inserisce il risultato');
-  ok(/più dei gol fatti/.test(await denied(mister, `select set_event_result($1,1,0,$2)`, [m1, sc([{ user_id: p1, goals: 2 }])])), 'marcatori oltre i gol fatti rifiutati');
+  ok(/più del punteggio/.test(await denied(mister, `select set_event_result($1,1,0,$2)`, [m1, sc([{ user_id: p1, goals: 2 }])])), 'marcatori oltre i gol fatti rifiutati');
   ok(!!(await denied(mister, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: outsider, goals: 1 }])])), 'marcatori solo della squadra');
   await as(mister, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: p1, goals: 2 }, { user_id: p2, goals: 0 }])]);
   const res = (await as(p1, `select goals_for, goals_against from events where id=$1`, [m1])).rows[0];
@@ -298,6 +298,17 @@ ok((await db.query(`select count(*)::int c from events where id=$1`, [evAdmin]))
   await as(mister, `select set_event_result($1,null,null)`, [pm]);
   ok((await db.query(`select count(*)::int c from event_goals where event_id=$1`, [pm])).rows[0].c === 0, 'togliendo il risultato spariscono i marcatori');
   await db.query(`delete from events where id = any($1)`, [[pm, pm2]]);
+  // --- basket: punteggi alti, ruoli e sport nuovi ---
+  await as(mister, `select set_event_result($1,98,87,$2)`, [m1, sc([{ user_id: p1, goals: 41 }])]);
+  ok((await db.query(`select goals_for from events where id=$1`, [m1])).rows[0].goals_for === 98, 'basket: punteggio oltre 99');
+  ok(!!(await denied(mister, `select set_event_result($1,251,80)`, [m1])), 'punteggio oltre 250 rifiutato');
+  await as(mister, `select set_event_result($1,3,1,$2)`, [m1, sc([{ user_id: p1, goals: 2 }])]);
+  await db.query(`update teams set sport='basket5' where id=$1`, [team]);
+  await db.query(`update team_members set position='ala_grande' where team_id=$1 and user_id=$2`, [team, p1]);
+  ok((await db.query(`select position from team_members where team_id=$1 and user_id=$2`, [team, p1])).rows[0].position === 'ala_grande', 'basket: ruolo ala grande');
+  ok(!!(await db.query(`update teams set sport='pallanuoto' where id=$1`, [team]).then(() => null, (e) => e.message)), 'sport sconosciuto rifiutato');
+  await db.query(`update team_members set position=null where team_id=$1 and user_id=$2`, [team, p1]);
+  await db.query(`update teams set sport='calcio5' where id=$1`, [team]);
   await as(mister, `select set_attendance_outcome($1,$2,null)`, [t1, p1]);
   ok((await stats(mister, ['training'])).find((x) => x.user_id === p1).present === 2, 'correzione annullata: torna la risposta del giocatore');
   await db.query(`delete from notifications where title='Presenza aggiornata'`);

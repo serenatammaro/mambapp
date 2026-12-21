@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Card, colors, Muted, showMessage, styles } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
+import { useSportTerms } from '@/lib/sport';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { GAME_OUTCOME_LABELS, gameOutcome, OUTCOME_COLORS, TeamEvent } from '@/lib/types';
 
@@ -36,6 +37,7 @@ export function MatchResultCard({
   onSaved: () => void;
 }) {
   const theme = useTheme();
+  const t = useSportTerms();
   const [open, setOpen] = useState(false);
   const outcome = gameOutcome(event);
   const known = scorers.reduce((s, x) => s + x.goals, 0);
@@ -45,7 +47,7 @@ export function MatchResultCard({
     <Card>
       <View style={[styles.between, { marginBottom: 8 }]}>
         <View style={[styles.row, { gap: 6 }]}>
-          <Ionicons name="football-outline" size={20} color={theme.primary} />
+          <Ionicons name={t.family === 'basket' ? 'basketball-outline' : 'football-outline'} size={20} color={theme.primary} />
           <Text style={styles.cardTitle}>Risultato</Text>
         </View>
         {outcome && (
@@ -71,11 +73,11 @@ export function MatchResultCard({
             <View style={{ marginTop: 8, gap: 2 }}>
               {scorers.map((s) => (
                 <Text key={s.user_id} style={{ color: colors.text }}>
-                  ⚽ {s.username}
-                  {s.goals > 1 ? ` ×${s.goals}` : ''}
+                  {t.ball} {s.username}
+                  {t.family === 'basket' ? ` · ${s.goals} ${t.unit(s.goals)}` : s.goals > 1 ? ` ×${s.goals}` : ''}
                 </Text>
               ))}
-              {others > 0 && <Muted style={{ fontSize: 13 }}>+ {others} gol di altre persone o autogol</Muted>}
+              {others > 0 && <Muted style={{ fontSize: 13 }}>+ {others} {t.others}</Muted>}
             </View>
           )}
         </>
@@ -86,7 +88,7 @@ export function MatchResultCard({
         <View style={{ marginTop: 10 }}>
           <Button
             small
-            title={outcome ? 'Modifica risultato e marcatori' : 'Inserisci risultato e marcatori'}
+            title={outcome ? t.editResult : t.enterResult}
             icon="create-outline"
             variant="secondary"
             onPress={() => setOpen(true)}
@@ -128,6 +130,7 @@ function ResultForm({
   onSaved: () => void;
 }) {
   const theme = useTheme();
+  const t = useSportTerms();
   const [gf, setGf] = useState(event.goals_for ?? 0);
   const [ga, setGa] = useState(event.goals_against ?? 0);
   const [goals, setGoals] = useState<Record<string, number>>(() => Object.fromEntries(scorers.map((s) => [s.user_id, s.goals])));
@@ -138,10 +141,12 @@ function ResultForm({
   const list = showAll || played.length === 0 ? people : played;
   const hidden = people.length - list.length;
 
-  const setFor = (uid: string, n: number) => setGoals((g) => ({ ...g, [uid]: Math.max(0, Math.min(30, n)) }));
+  const setFor = (uid: string, n: number) => setGoals((g) => ({ ...g, [uid]: Math.max(0, Math.min(t.maxPerPerson, n)) }));
 
   async function save(clear = false) {
-    if (!clear && total > gf) return showMessage('Controlla i gol', `Le marcatrici hanno ${total} gol ma i gol fatti sono ${gf}.`);
+    if (!clear && total > gf)
+      return showMessage(`Controlla i ${t.Unit.toLowerCase()}`, `Alle persone hai assegnato ${total} ${t.unit(total)}, ma la squadra ne ha fatti ${gf}.`);
+    if (!clear && !t.draws && gf === ga) return showMessage('Controlla il risultato', 'Nel basket non c’è il pareggio: controlla il punteggio.');
     setSaving(true);
     const { error } = await supabase.rpc('set_event_result', {
       p_event: event.id,
@@ -158,7 +163,7 @@ function ResultForm({
     <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}>
       <Pressable onPress={() => {}} style={[styles.card, { padding: 0, maxWidth: 520, width: '100%', maxHeight: '92%', alignSelf: 'center' }]}>
         <View style={[styles.row, { gap: 8, padding: 16, paddingBottom: 8 }]}>
-          <Ionicons name="football-outline" size={22} color={theme.primary} />
+          <Ionicons name={t.family === 'basket' ? 'basketball-outline' : 'football-outline'} size={22} color={theme.primary} />
           <Text style={[styles.cardTitle, { fontSize: 18, flex: 1 }]}>Risultato</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Chiudi">
             <Ionicons name="close" size={22} color={colors.muted} />
@@ -166,14 +171,15 @@ function ResultForm({
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4 }}>
           <View style={[styles.row, { gap: 12, justifyContent: 'center', marginBottom: 14 }]}>
-            <ScoreStepper label={teamName} value={gf} onChange={setGf} />
+            <ScoreStepper label={teamName} value={gf} onChange={setGf} max={t.maxScore} />
             <Text style={{ fontSize: 24, fontWeight: '800', color: colors.muted, marginTop: 18 }}>–</Text>
-            <ScoreStepper label={event.opponent || 'Avversari'} value={ga} onChange={setGa} />
+            <ScoreStepper label={event.opponent || 'Avversari'} value={ga} onChange={setGa} max={t.maxScore} />
           </View>
 
-          <Text style={[styles.label, { marginBottom: 4 }]}>Marcatrici e marcatori</Text>
+          <Text style={[styles.label, { marginBottom: 4 }]}>{t.scorersTitle}</Text>
           <Muted style={{ fontSize: 13, marginBottom: 8 }}>
-            {total} di {gf} gol assegnati{gf > total ? ' (i gol non assegnati contano come gol di altre persone o autogol)' : ''}.
+            {total} di {gf} {t.unit(gf)} assegnati{gf > total ? ` (quelli non assegnati contano come ${t.others})` : ''}.
+            {t.family === 'basket' ? ' Tocca il numero per scriverlo.' : ''}
           </Muted>
           {list.map((p) => (
             <View key={p.user_id} style={[styles.between, { paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }]}>
@@ -196,14 +202,14 @@ function ResultForm({
   );
 }
 
-function ScoreStepper({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+function ScoreStepper({ label, value, onChange, max }: { label: string; value: number; onChange: (n: number) => void; max: number }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
       <Muted style={{ fontSize: 12, textAlign: 'center' }}>{label}</Muted>
       <View style={[styles.row, { gap: 8, marginTop: 4 }]}>
         <RoundButton icon="remove" onPress={() => onChange(Math.max(0, value - 1))} />
-        <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, minWidth: 40, textAlign: 'center' }}>{value}</Text>
-        <RoundButton icon="add" onPress={() => onChange(Math.min(99, value + 1))} />
+        <NumberInput value={value} max={max} onChange={onChange} style={{ fontSize: 30, fontWeight: '800', minWidth: 48 }} />
+        <RoundButton icon="add" onPress={() => onChange(Math.min(max, value + 1))} />
       </View>
     </View>
   );
@@ -213,9 +219,40 @@ function Counter({ value, onChange }: { value: number; onChange: (n: number) => 
   return (
     <View style={[styles.row, { gap: 6 }]}>
       <RoundButton icon="remove" small onPress={() => onChange(value - 1)} disabled={value === 0} />
-      <Text style={{ minWidth: 22, textAlign: 'center', fontWeight: '700', color: value ? colors.text : colors.muted }}>{value}</Text>
+      <NumberInput value={value} max={999} onChange={onChange} style={{ minWidth: 30, fontWeight: '700', color: value ? colors.text : colors.muted }} />
       <RoundButton icon="add" small onPress={() => onChange(value + 1)} />
     </View>
+  );
+}
+
+/** Numero che si cambia con + e − oppure scrivendolo (comodo per i punti del basket) */
+function NumberInput({
+  value,
+  max,
+  onChange,
+  style,
+}: {
+  value: number;
+  max: number;
+  onChange: (n: number) => void;
+  style?: object;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <TextInput
+      value={text ?? String(value)}
+      onFocus={() => setText(value ? String(value) : '')}
+      onChangeText={(v) => {
+        const digits = v.replace(/[^0-9]/g, '').slice(0, 3);
+        setText(digits);
+        onChange(Math.min(max, Number(digits) || 0));
+      }}
+      onBlur={() => setText(null)}
+      keyboardType="number-pad"
+      selectTextOnFocus
+      accessibilityLabel="Numero"
+      style={[{ textAlign: 'center', color: colors.text, paddingVertical: 0 }, style]}
+    />
   );
 }
 
