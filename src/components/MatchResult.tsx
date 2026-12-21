@@ -208,7 +208,7 @@ function ScoreStepper({ label, value, onChange, max }: { label: string; value: n
       <Muted style={{ fontSize: 12, textAlign: 'center' }}>{label}</Muted>
       <View style={[styles.row, { gap: 8, marginTop: 4 }]}>
         <RoundButton icon="remove" onPress={() => onChange(Math.max(0, value - 1))} />
-        <NumberInput value={value} max={max} onChange={onChange} style={{ fontSize: 30, fontWeight: '800', minWidth: 48 }} />
+        <NumberInput value={value} max={max} onChange={onChange} style={{ fontSize: 30, fontWeight: '800', width: 64 }} />
         <RoundButton icon="add" onPress={() => onChange(Math.min(max, value + 1))} />
       </View>
     </View>
@@ -219,7 +219,7 @@ function Counter({ value, onChange }: { value: number; onChange: (n: number) => 
   return (
     <View style={[styles.row, { gap: 6 }]}>
       <RoundButton icon="remove" small onPress={() => onChange(value - 1)} disabled={value === 0} />
-      <NumberInput value={value} max={999} onChange={onChange} style={{ minWidth: 30, fontWeight: '700', color: value ? colors.text : colors.muted }} />
+      <NumberInput value={value} max={999} onChange={onChange} style={{ width: 40, fontWeight: '700', color: value ? colors.text : colors.muted }} />
       <RoundButton icon="add" small onPress={() => onChange(value + 1)} />
     </View>
   );
