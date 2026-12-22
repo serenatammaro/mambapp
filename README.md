@@ -1,5 +1,7 @@
 # MambApp ⚽
 
+> **Portfolio** — A cross-platform app (Android, iOS, web) for running an amateur football team: roster, match call-ups, fines, calendar, team board and push notifications. Built from scratch with React Native, Expo, TypeScript and Supabase, with role-based permissions enforced in the database through Row Level Security. Currently in alpha, used by a real team.
+
 App per la gestione interna di una squadra di calcio (a 5, 7, 8 o 11): rosa, multe, calendario, convocazioni, comunicazioni e notifiche.
 Un solo codice per **Android, iOS e web** (React Native + Expo SDK 58 + TypeScript + Supabase).
 
