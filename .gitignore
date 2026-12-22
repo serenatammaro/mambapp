@@ -47,3 +47,6 @@ yarn-error.*
 store/account-demo.local.json
 store/account-demo.local.md
 store/*.aab
+
+# Firebase config (kept out of git; included in EAS builds via .easignore)
+google-services.json
