@@ -40,14 +40,15 @@ const NO_BACK_TO_HOME = new Set(['(tabs)', '(auth)', 'my-teams', 'onboarding']);
 function RootNavigator() {
   const theme = useTheme();
   const { session, profile, loading: authLoading } = useAuth();
-  const { current, loading: teamLoading } = useTeam();
+  const { current, memberships, loading: teamLoading } = useTeam();
+  const teamCount = memberships.filter((m) => m.status === 'active').length;
   const userId = session?.user.id;
 
   const ready = !authLoading && !(session && teamLoading);
   const loggedIn = !!session;
   const hasTeam = loggedIn && !!current;
   const pushPending = usePushSetup(userId, ready);
-  useLanding(ready, loggedIn, hasTeam, pushPending);
+  useLanding(ready, loggedIn, hasTeam, pushPending, teamCount);
 
   if (!ready) return <Loading />;
 
@@ -124,11 +125,12 @@ function RootNavigator() {
 }
 
 /**
- * Dopo l'accesso (e all'apertura dell'app) si arriva su "Le tue squadre", da cui si sceglie la squadra;
+ * Dopo l'accesso (e all'apertura dell'app) si arriva su "Le tue squadre", da cui si sceglie la squadra
+ * (con una squadra sola si entra direttamente nella sua Home);
  * chi non ha ancora una squadra arriva su "La tua squadra". Appena creata la prima squadra si entra direttamente.
  * La guida "Come funziona" non si apre da sola: e' linkata in "La tua squadra" e nella Home.
  */
-function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean, pushPending: boolean) {
+function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean, pushPending: boolean, teamCount: number) {
   const pathname = usePathname();
   const previous = useRef<string | null>(null);
 
@@ -150,10 +152,14 @@ function useLanding(ready: boolean, loggedIn: boolean, hasTeam: boolean, pushPen
       } else if (firstCheck && pushPending) {
         // app aperta toccando una notifica: ci pensa usePushSetup a portare alla pagina giusta
       } else if (!firstCheck || pathname === '/' || pathname === '/guide') {
-        // dopo il login o all'apertura dell'app: elenco delle proprie squadre
-        router.replace('/my-teams');
+        // dopo il login o all'apertura dell'app: elenco delle proprie squadre;
+        // con una squadra sola si entra direttamente (l'elenco non servirebbe a niente)
+        if (teamCount > 1) router.replace('/my-teams');
+        else if (pathname !== '/') router.replace('/');
       }
     }, 0);
+      // teamCount si legge solo al momento del cambio di stato: non deve far ripartire il controllo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, loggedIn, hasTeam, pathname, pushPending]);
 }
 
