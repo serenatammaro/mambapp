@@ -1,5 +1,5 @@
 // Babbo Natale o una renna che ogni tanto si affacciano dal bordo dello schermo
-// (solo dal 1° dicembre al 6 gennaio). Toccandoli raccontano una battuta di Natale,
+// (solo dal 1° al 31 dicembre). Toccandoli raccontano una battuta di Natale,
 // come quelle dei "cracker": prima la domanda, poi la risposta.
 // Non compaiono se il telefono ha attivo "Riduci movimento".
 import { Ionicons } from '@expo/vector-icons';

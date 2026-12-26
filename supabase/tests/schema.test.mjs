@@ -833,10 +833,10 @@ console.log('\n— Secret Santa —');
   ok(exP.user_id === null && exP.display_name === 'Ex membro', 'chi elimina l\'account resta nel sorteggio solo come "Ex membro"');
 
   // fine stagione: sparisce e si pulisce
-  await setNow('2027-01-06 23:00+01');
-  ok((await count(a, `select count(*)::int c from secret_santas`)) === 1, 'visibile fino al 6 gennaio');
-  await setNow('2027-01-07 09:00+01');
-  ok((await count(a, `select count(*)::int c from secret_santas`)) === 0, 'dal 7 gennaio sparisce');
+  await setNow('2026-12-31 23:00+01');
+  ok((await count(a, `select count(*)::int c from secret_santas`)) === 1, 'visibile fino al 31 dicembre');
+  await setNow('2027-01-01 09:00+01');
+  ok((await count(a, `select count(*)::int c from secret_santas`)) === 0, 'dal 1 gennaio sparisce');
   ok((await count(admin, `select count(*)::int c from secret_santa_assignments`)) === 0, 'fuori stagione nemmeno Babbo Natale vede gli abbinamenti');
   await db.query(`select santa_cleanup()`);
   const left = (await db.query(`select (select count(*) from secret_santa_wishes)::int w, (select count(*) from secret_santa_exclusions)::int e,

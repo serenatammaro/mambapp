@@ -32,7 +32,7 @@ export default function PrivacyScreen() {
       </P>
       <P>• Notifiche: l’identificativo del dispositivo per le notifiche push, se le autorizzi.</P>
       <P>
-        • Secret Santa (solo dal 1° dicembre al 6 gennaio, se la squadra lo organizza): partecipanti, eventuali nomi di persone
+        • Secret Santa (solo dal 1° al 31 dicembre, se la squadra lo organizza): partecipanti, eventuali nomi di persone
         senza app aggiunti da chi organizza, lista dei desideri, budget, data dello scambio, esclusioni e abbinamenti.
       </P>
       <P>
@@ -68,7 +68,7 @@ export default function PrivacyScreen() {
         membro”.
       </P>
       <P>
-        Secret Santa: il 7 gennaio sparisce dall’app; liste dei desideri, note, budget ed esclusioni vengono cancellati.
+        Secret Santa: il 1° gennaio sparisce dall’app; liste dei desideri, note, budget ed esclusioni vengono cancellati.
         Restano solo partecipanti e abbinamenti dell’ultima edizione, per evitare di ripeterli l’anno dopo, e poi vengono
         cancellati anche quelli.
       </P>

@@ -1,10 +1,10 @@
-// Secret Santa: funzione stagionale (dal 1° dicembre al 6 gennaio). Tabelle in supabase/migrations/021_secret_santa.sql
+// Secret Santa: funzione stagionale (dal 1° al 31 dicembre, migrazione 040). Tabelle in supabase/migrations/021_secret_santa.sql
 import { errorMessage, supabase } from './supabase';
 
 export interface SecretSanta {
   id: string;
   team_id: string;
-  /** anno del dicembre in cui inizia (es. 2026 = dicembre 2026 - 6 gennaio 2027) */
+  /** anno del dicembre in cui inizia (es. 2026 = dicembre 2026) */
   season: number;
   /** Babbo Natale: organizza e vede tutti gli abbinamenti */
   santa_user_id: string | null;
@@ -41,7 +41,6 @@ export interface SantaExclusion {
 /** Stagione del Secret Santa per una data (ora locale), null fuori stagione */
 export function santaSeason(d = new Date()): number | null {
   if (d.getMonth() === 11) return d.getFullYear();
-  if (d.getMonth() === 0 && d.getDate() <= 6) return d.getFullYear() - 1;
   return null;
 }
 
