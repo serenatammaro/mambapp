@@ -30,8 +30,9 @@ export default function NewEventScreen() {
   const theme = useTheme();
   const { family } = useSportTerms();
   const { team, membership, perms } = useCurrentTeam();
-  const [types, setTypes] = useState<EventType[]>(['training']);
-  const [title, setTitle] = useState('Allenamento');
+  // per le carte si parte dalla serata di gioco (allenamenti e ritiri non ci sono)
+  const [types, setTypes] = useState<EventType[]>([family === 'carte' ? 'match' : 'training']);
+  const [title, setTitle] = useState(family === 'carte' ? 'Serata di gioco' : 'Allenamento');
   const [titleTouched, setTitleTouched] = useState(false);
   const [startsAt, setStartsAt] = useState(defaultStart);
   const [endsAt, setEndsAt] = useState(() => defaultEnd(defaultStart()));
@@ -47,7 +48,7 @@ export default function NewEventScreen() {
   const [saving, setSaving] = useState(false);
 
   const isMatch = types.includes('match');
-  const hasOpponent = isMatch || types.includes('friendly');
+  const hasOpponent = family !== 'carte' && (isMatch || types.includes('friendly'));
   const isRetreat = types.includes('retreat');
   const eventCount = isRetreat ? 1 : allEventDates(startsAt, weeks, extraDays).length;
   const canConvokeNow = perms.canConvoke && eventCount === 1;

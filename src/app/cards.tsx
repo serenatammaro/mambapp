@@ -24,6 +24,12 @@ export default function CardsScreen() {
       (kind === 'all' || (kind === 'tournaments' ? !!m.event?.types?.includes('friendly') : !m.event?.types?.includes('friendly'))),
   );
   const rows = standings(filtered);
+  // a pari punti, vittorie e partite si condivide la posizione
+  const ranks = rows.map((r, i) => {
+    let j = i;
+    while (j > 0 && rows[j - 1].score === r.score && rows[j - 1].won === r.won && rows[j - 1].played === r.played) j--;
+    return j;
+  });
   const medal = ['#F9A825', '#9E9E9E', '#A1662F'];
 
   return (
@@ -57,9 +63,9 @@ export default function CardsScreen() {
           {rows.map((r, i) => (
             <View key={r.key} style={[styles.row, { paddingVertical: 8, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: colors.border }]}>
               <View style={{ width: 28 }}>
-                {i < 3 ? <Ionicons name="trophy" size={16} color={medal[i]} /> : <Text style={{ color: colors.muted }}>{i + 1}</Text>}
+                {ranks[i] < 3 ? <Ionicons name="trophy" size={16} color={medal[ranks[i]]} /> : <Text style={{ color: colors.muted }}>{ranks[i] + 1}</Text>}
               </View>
-              <Text style={{ flex: 1, color: colors.text, fontWeight: i === 0 ? '700' : '400' }} numberOfLines={1}>
+              <Text style={{ flex: 1, color: colors.text, fontWeight: ranks[i] === 0 ? '700' : '400' }} numberOfLines={1}>
                 {r.name}
               </Text>
               <Text style={{ width: 40, textAlign: 'right', color: colors.text }}>{r.played}</Text>

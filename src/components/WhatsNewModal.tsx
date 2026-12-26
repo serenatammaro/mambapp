@@ -14,6 +14,7 @@ export function WhatsNewModal() {
   const { session } = useAuth();
   const createdAt = session?.user.created_at;
   const [items, setItems] = useState<WhatsNewItem[]>([]);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!createdAt || !WHATS_NEW.length) return;
@@ -31,18 +32,22 @@ export function WhatsNewModal() {
     }
     // piccola attesa: la finestra compare dopo che la Home si e' aperta
     // (se la Home si chiude subito, es. si passa a "Le tue squadre", la finestra si mostrera' dopo)
-    const timer = setTimeout(() => setItems(entries.flatMap((e) => e.items)), 600);
+    const timer = setTimeout(() => {
+      setItems(entries.flatMap((e) => e.items));
+      setOpen(true);
+    }, 600);
     return () => clearTimeout(timer);
   }, [createdAt]);
 
   // vista solo quando la si chiude: se l'app si chiude prima, ricompare alla prossima apertura
   const close = () => {
     storage.setItem(WHATS_NEW_SEEN_KEY, WHATS_NEW[0].id);
-    setItems([]);
+    // le novità restano scritte mentre la finestra sfuma
+    setOpen(false);
   };
 
   return (
-    <Modal visible={items.length > 0} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <View style={local.backdrop}>
         <View style={local.card}>
           <View style={[local.badge, { backgroundColor: theme.primaryLight }]}>
