@@ -6,13 +6,16 @@ import { Card, colors, Empty, Loading, Muted, Screen, SectionTitle, Segmented, s
 import { useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { CARD_GAMES, CardGame, gameLabel, loadCardMatches, standings } from '@/lib/cards';
+import { cardGameOf } from '@/lib/sport';
 
 type GameFilter = 'all' | CardGame;
 type KindFilter = 'all' | 'nights' | 'tournaments';
 
 export default function CardsScreen() {
   const { team } = useCurrentTeam();
-  const [game, setGame] = useState<GameFilter>('all');
+  // gruppo di un gioco solo: la classifica è di quel gioco
+  const fixed = cardGameOf(team.sport);
+  const [game, setGame] = useState<GameFilter>(fixed ?? 'all');
   const [kind, setKind] = useState<KindFilter>('all');
   const { data, loading, refreshing, reload } = useData(() => loadCardMatches(team.id), [team.id]);
 
@@ -30,12 +33,20 @@ export default function CardsScreen() {
     while (j > 0 && rows[j - 1].score === r.score && rows[j - 1].won === r.won && rows[j - 1].played === r.played) j--;
     return j;
   });
+  // il filtro per gioco serve solo se ci sono partite di giochi diversi (o il gruppo è a più giochi)
+  const showGames = !fixed || all.some((m) => m.game !== fixed);
   const medal = ['#F9A825', '#9E9E9E', '#A1662F'];
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <Segmented<GameFilter> options={[{ value: 'all', label: 'Tutti' }, ...CARD_GAMES.map((g) => ({ value: g.value, label: g.label }))]} value={game} onChange={setGame} />
-      <View style={{ marginTop: 8 }}>
+      {showGames && (
+        <Segmented<GameFilter>
+          options={[{ value: 'all', label: 'Tutti' }, ...CARD_GAMES.map((g) => ({ value: g.value, label: g.label }))]}
+          value={game}
+          onChange={setGame}
+        />
+      )}
+      <View style={{ marginTop: showGames ? 8 : 0 }}>
         <Segmented<KindFilter>
           options={[
             { value: 'all', label: 'Tutto' },

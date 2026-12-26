@@ -36,7 +36,10 @@ export function CardMatchesCard({
   myUserId,
   canManage,
   canWrite,
+  fixedGame,
 }: {
+  /** gruppo di un gioco solo: le partite nuove sono di quel gioco */
+  fixedGame?: CardGame | null;
   eventId: string;
   teamId: string;
   people: CardPerson[];
@@ -104,7 +107,10 @@ export function CardMatchesCard({
             title="Segna una partita"
             icon="add"
             variant="secondary"
-            onPress={() => setDraft({ id: null, game: 'briscola', pairs: false, sides: emptySides('briscola', false) })}
+            onPress={() => {
+              const g = fixedGame ?? 'briscola';
+              setDraft({ id: null, game: g, pairs: false, sides: emptySides(g, false) });
+            }}
           />
         )}
       </Card>
@@ -115,6 +121,7 @@ export function CardMatchesCard({
           people={people}
           presentIds={presentIds}
           eventId={eventId}
+          fixedGame={fixedGame ?? null}
           onSaved={() => {
             setDraft(null);
             reload();
@@ -131,8 +138,10 @@ function MatchEditor({
   people,
   presentIds,
   eventId,
+  fixedGame,
   onSaved,
 }: {
+  fixedGame: CardGame | null;
   draft: Draft;
   setDraft: (d: Draft | null) => void;
   people: CardPerson[];
@@ -224,7 +233,11 @@ function MatchEditor({
           ) : (
             <ScrollView>
               <Text style={[styles.cardTitle, { fontSize: 18, marginBottom: 10 }]}>{draft.id ? 'Modifica la partita' : 'Segna una partita'}</Text>
-              <Segmented options={CARD_GAMES.map((g) => ({ value: g.value, label: g.label }))} value={draft.game} onChange={setGame} />
+              {fixedGame && draft.game === fixedGame ? (
+                <Text style={[styles.label, { marginBottom: 0 }]}>{game.label}</Text>
+              ) : (
+                <Segmented options={CARD_GAMES.map((g) => ({ value: g.value, label: g.label }))} value={draft.game} onChange={setGame} />
+              )}
               {draft.game !== 'scala40' && (
                 <View style={{ marginTop: 8 }}>
                   <Segmented

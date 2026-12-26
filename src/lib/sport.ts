@@ -1,6 +1,7 @@
 // Sport della squadra: famiglie (calcio, basket, carte), formati, ruoli e parole giuste per ognuno.
 // Nel database le colonne restano "goals" / "goals_for": per il basket contengono i punti.
 import { useTeam } from '@/hooks/useTeam';
+import type { CardGame } from './cards';
 import { EVENT_LABELS, EVENT_TYPES, EventType, Position, Sport, SPORT_LABELS } from './types';
 
 export type SportFamily = 'calcio' | 'basket' | 'carte';
@@ -25,15 +26,33 @@ export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { val
     ],
   },
   {
-    // giochi di carte: il gioco (briscola, scopa, scala 40) si sceglie per ogni partita
+    // giochi di carte: un gruppo per gioco, oppure "Più giochi" (il gioco si sceglie per ogni partita)
     value: 'carte',
     label: 'Carte',
-    formats: [{ value: 'carte', label: 'Briscola, scopa, scala 40' }],
+    formats: [
+      { value: 'briscola', label: 'Briscola' },
+      { value: 'scopa', label: 'Scopa' },
+      { value: 'scala40', label: 'Scala 40' },
+      { value: 'carte', label: 'Più giochi' },
+    ],
   },
 ];
 
+/** Le grandi sezioni: Sport (calcio, basket...) e Giochi (carte, in futuro altri) */
+export type SportCategory = 'sport' | 'giochi';
+export const SPORT_CATEGORIES: { value: SportCategory; label: string; families: SportFamily[] }[] = [
+  { value: 'sport', label: 'Sport', families: ['calcio', 'basket'] },
+  { value: 'giochi', label: 'Giochi', families: ['carte'] },
+];
+export const categoryOf = (family: SportFamily): SportCategory => (family === 'carte' ? 'giochi' : 'sport');
+
+/** Gioco di carte del gruppo, se il gruppo è di un gioco solo (briscola, scopa, scala 40) */
+export function cardGameOf(sport: Sport | null | undefined): CardGame | null {
+  return sport === 'briscola' || sport === 'scopa' || sport === 'scala40' ? sport : null;
+}
+
 export function sportFamily(sport: Sport | null | undefined): SportFamily {
-  if (sport === 'carte') return 'carte';
+  if (sport === 'carte' || cardGameOf(sport)) return 'carte';
   return sport?.startsWith('basket') ? 'basket' : 'calcio';
 }
 
@@ -161,9 +180,11 @@ export function useSportTerms(): SportTerms {
   return sportTerms((current ?? lastCurrent)?.team?.sport);
 }
 
-/** Squadre divise per sport (Calcio, Basket, Carte), nell'ordine degli sport; serve quando se ne hanno di sport diversi */
-export function groupBySport<T extends { team?: { sport: Sport } | null }>(list: T[]): { family: SportFamily; label: string; items: T[] }[] {
-  return SPORT_FAMILIES.map((f) => ({ family: f.value, label: f.label, items: list.filter((m) => sportFamily(m.team?.sport) === f.value) })).filter(
-    (g) => g.items.length > 0,
-  );
+/** Squadre divise in Sport e Giochi; serve quando se ne hanno di tutte e due */
+export function groupByCategory<T extends { team?: { sport: Sport } | null }>(list: T[]): { category: SportCategory; label: string; items: T[] }[] {
+  return SPORT_CATEGORIES.map((c) => ({
+    category: c.value,
+    label: c.label,
+    items: list.filter((m) => categoryOf(sportFamily(m.team?.sport)) === c.value),
+  })).filter((g) => g.items.length > 0);
 }

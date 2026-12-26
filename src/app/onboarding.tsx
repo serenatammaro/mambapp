@@ -1,4 +1,5 @@
-// Prima schermata per chi non ha ancora una squadra: benvenuto e due scelte chiare
+// Prima schermata per chi non ha ancora una squadra: 1) cosa fate insieme (Sport o Giochi, poi quale),
+// 2) la squadra usa già MambApp? Entro con il codice invito, oppure la creo io (senza codice, fino a 5)
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
@@ -10,30 +11,62 @@ import { Badge, Button, Card, colors, confirmAction, HeaderIcon, Muted, Screen, 
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
+import { SportCategory } from '@/lib/sport';
+import { Sport, SPORT_LABELS } from '@/lib/types';
 
 type Choice = 'join' | 'create';
+type Icon = keyof typeof Ionicons.glyphMap;
+
+// cosa si può scegliere al primo passo (il formato, es. calcio a 5 o a 7, si sceglie dopo)
+const OPTIONS: { category: SportCategory; title: string; subtitle: string; icon: Icon; items: { value: Sport; label: string; hint: string }[] }[] = [
+  {
+    category: 'sport',
+    title: 'Sport',
+    subtitle: 'Calcio, basket',
+    icon: 'football-outline',
+    items: [
+      { value: 'calcio5', label: 'Calcio', hint: 'a 5, 7, 8 o 11' },
+      { value: 'basket5', label: 'Basket', hint: '5 contro 5 o 3x3' },
+    ],
+  },
+  {
+    category: 'giochi',
+    title: 'Giochi',
+    subtitle: 'Giochi di carte',
+    icon: 'layers-outline',
+    items: [
+      { value: 'briscola', label: 'Briscola', hint: 'gruppo di briscola' },
+      { value: 'scopa', label: 'Scopa', hint: 'gruppo di scopa' },
+      { value: 'scala40', label: 'Scala 40', hint: 'gruppo di scala 40' },
+      { value: 'carte', label: 'Più giochi di carte', hint: 'il gioco si sceglie a ogni partita' },
+    ],
+  },
+];
 
 export default function OnboardingScreen() {
   const theme = useTheme();
   const { profile, signOut } = useAuth();
   const { memberships, reload } = useTeam();
   const pending = memberships.filter((m) => m.status === 'pending');
-  // codice di creazione scelto dalle notifiche: compila il modulo "Crea una nuova squadra"
+  // codice di creazione scelto dalle notifiche: compila il modulo "Crea"
   const [codeToUse, setCodeToUse] = useState<{ code: string; teamName: string | null } | null>(null);
+  const [category, setCategory] = useState<SportCategory | null>(null);
+  const [pick, setPick] = useState<Sport | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
-  const shown: Choice | null = codeToUse ? 'create' : choice;
 
   async function logout() {
     if (!(await confirmAction('Esci', 'Vuoi uscire dal tuo account?', 'Esci'))) return;
     await signOut();
   }
 
+  const pickLabel = pick ? (pick.startsWith('calcio') ? 'Calcio' : pick.startsWith('basket') ? 'Basket' : SPORT_LABELS[pick]) : '';
+  const isGroup = !!pick && !pick.startsWith('calcio') && !pick.startsWith('basket');
+
   return (
     <Screen>
       <Stack.Screen options={{ headerRight: () => <HeaderIcon name="log-out-outline" onPress={logout} /> }} />
       <Title>Ciao {profile?.username ?? ''}!</Title>
-      <Text style={{ fontSize: 16, color: colors.text, marginTop: -8, marginBottom: 4 }}>Che bello averti a bordo di MambApp.</Text>
-      <Muted style={{ marginBottom: 14 }}>Da qui scegli cosa vuoi fare: entrare nella tua squadra o crearne una nuova.</Muted>
+      <Text style={{ fontSize: 16, color: colors.text, marginTop: -8, marginBottom: 14 }}>Che bello averti a bordo di MambApp.</Text>
 
       <OnboardingNotices onUseCode={(code, teamName) => setCodeToUse({ code, teamName })} />
 
@@ -51,34 +84,93 @@ export default function OnboardingScreen() {
         </Card>
       )}
 
-      <Text style={[styles.cardTitle, { marginTop: 6, marginBottom: 8 }]}>Cosa vuoi fare?</Text>
-      <ChoiceCard
-        icon="people-outline"
-        title="Voglio entrare in una squadra"
-        subtitle="La tua squadra usa già MambApp? Chiedi il codice invito al tuo amministratore e inseriscilo qui."
-        selected={shown === 'join'}
-        onPress={() => {
-          setCodeToUse(null);
-          setChoice(shown === 'join' ? null : 'join');
-        }}
-        color={theme.primary}
-      />
-      {shown === 'join' && <JoinTeamForm />}
-
-      <ChoiceCard
-        icon="shield-outline"
-        title="Voglio creare una nuova squadra"
-        subtitle="Diventerai l’amministratore e potrai invitare le altre persone. Serve un codice di creazione: puoi richiederlo qui."
-        selected={shown === 'create'}
-        onPress={() => {
-          if (shown === 'create') {
-            setCodeToUse(null);
-            setChoice(null);
-          } else setChoice('create');
-        }}
-        color={theme.primary}
-      />
-      {shown === 'create' && <CreateTeamForm presetCode={codeToUse?.code} presetName={codeToUse?.teamName} />}
+      {codeToUse ? (
+        // arriva da una notifica con il codice di creazione
+        <>
+          <CreateTeamForm presetCode={codeToUse.code} presetName={codeToUse.teamName} />
+          <Button title="Indietro" variant="ghost" onPress={() => setCodeToUse(null)} />
+        </>
+      ) : !pick && choice === 'join' ? (
+        // ha già un codice invito: entra subito, senza scegliere lo sport
+        <>
+          <JoinTeamForm />
+          <Button title="Indietro" variant="ghost" icon="arrow-back" onPress={() => setChoice(null)} />
+        </>
+      ) : !pick ? (
+        <>
+          <Muted style={{ marginBottom: 4 }}>Passo 1 di 2</Muted>
+          <Text style={[styles.cardTitle, { fontSize: 18, marginBottom: 10 }]}>Cosa fate insieme?</Text>
+          {OPTIONS.map((o) => (
+            <View key={o.category}>
+              <ChoiceCard
+                icon={o.icon}
+                title={o.title}
+                subtitle={o.subtitle}
+                selected={category === o.category}
+                onPress={() => setCategory(category === o.category ? null : o.category)}
+                color={theme.primary}
+              />
+              {category === o.category && (
+                <View style={{ marginTop: -4, marginBottom: 12, gap: 8 }}>
+                  {o.items.map((it) => (
+                    <Pressable
+                      key={it.value}
+                      onPress={() => setPick(it.value)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.card, { marginBottom: 0, marginLeft: 16, opacity: pressed ? 0.8 : 1 }]}
+                    >
+                      <View style={[styles.row, { gap: 10 }]}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.cardTitle}>{it.label}</Text>
+                          <Muted>{it.hint}</Muted>
+                        </View>
+                        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
+          ))}
+          <Button title="Hai già un codice invito? Entra nella tua squadra" icon="enter-outline" variant="ghost" onPress={() => setChoice('join')} />
+        </>
+      ) : (
+        <>
+          <View style={[styles.between, { marginBottom: 4 }]}>
+            <Muted>Passo 2 di 2 · {pickLabel}</Muted>
+            <Button
+              small
+              title="Cambia"
+              variant="ghost"
+              onPress={() => {
+                setPick(null);
+                setChoice(null);
+              }}
+            />
+          </View>
+          <Text style={[styles.cardTitle, { fontSize: 18, marginBottom: 10 }]}>
+            {isGroup ? 'Il tuo gruppo usa già MambApp?' : 'La tua squadra usa già MambApp?'}
+          </Text>
+          <ChoiceCard
+            icon="enter-outline"
+            title="Sì, voglio entrare"
+            subtitle="Chiedi il codice invito a chi gestisce il gruppo e inseriscilo qui."
+            selected={choice === 'join'}
+            onPress={() => setChoice(choice === 'join' ? null : 'join')}
+            color={theme.primary}
+          />
+          {choice === 'join' && <JoinTeamForm />}
+          <ChoiceCard
+            icon="add-circle-outline"
+            title={isGroup ? 'No, creo io il gruppo' : 'No, creo io la squadra'}
+            subtitle="Diventi l’amministratore e inviti le altre persone. Subito, senza codici."
+            selected={choice === 'create'}
+            onPress={() => setChoice(choice === 'create' ? null : 'create')}
+            color={theme.primary}
+          />
+          {choice === 'create' && <CreateTeamForm key={pick} initialSport={pick} />}
+        </>
+      )}
 
       <View style={{ marginTop: 'auto', paddingTop: 24, borderTopWidth: 1, borderTopColor: colors.border, alignItems: 'center' }}>
         <Muted style={{ marginTop: 10 }}>Qualcosa non è chiaro?</Muted>
@@ -98,7 +190,7 @@ function ChoiceCard({
   onPress,
   color,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: Icon;
   title: string;
   subtitle: string;
   selected: boolean;

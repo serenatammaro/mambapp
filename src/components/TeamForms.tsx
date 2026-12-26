@@ -1,10 +1,11 @@
 // Form riutilizzabili: crea squadra / entra con codice invito
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { errorMessage, supabase } from '@/lib/supabase';
+import { sportFamily } from '@/lib/sport';
 import { Sport } from '@/lib/types';
 import { CodeRequestForm, useMyCodeRequest } from './CodeRequest';
 import { TeamColorPicker } from './TeamColors';
@@ -44,10 +45,13 @@ export function CreateTeamForm({
   onDone,
   presetCode,
   presetName,
+  initialSport,
 }: {
   onDone?: () => void;
   presetCode?: string | null;
   presetName?: string | null;
+  /** sport o gioco già scelto (es. nella pagina di benvenuto) */
+  initialSport?: Sport;
 }) {
   const { reload, selectTeam } = useTeam();
   const { profile } = useAuth();
@@ -55,21 +59,24 @@ export function CreateTeamForm({
   const [name, setName] = useState('');
   const [nameEdited, setNameEdited] = useState(false);
   const [creationCode, setCreationCode] = useState('');
-  // "Ho già un codice" oppure "Richiedi un codice" (solo per chi non e' super admin)
+  // il codice di creazione non serve più (fino a 5 squadre): resta per chi ne crea di più o ha un piano regalato
   const { request, status, reload: reloadRequest } = useMyCodeRequest();
+  const [codeOpen, setCodeOpen] = useState(false);
+  const showCode = !isSuperAdmin && (codeOpen || !!presetCode || status === 'received' || status === 'pending');
   const [chosenMode, setChosenMode] = useState<'have' | 'request' | null>(null);
   const mode = chosenMode ?? (presetCode ? 'have' : status === 'pending' ? 'request' : 'have');
   // codice ricevuto con la richiesta: gia' inserito (finche' non se ne scrive un altro)
-  const effectiveCode = creationCode || presetCode || (status === 'received' && request?.code ? request.code : '');
+  const effectiveCode = showCode ? creationCode || presetCode || (status === 'received' && request?.code ? request.code : '') : '';
   // nome della squadra scritto nella richiesta: gia' compilato finche' non lo si cambia
   const suggestedName =
     presetName ||
     (request && (status === 'received' || status === 'pending' || (presetCode && presetCode === request.code)) ? request.team_name : '');
   const teamName = nameEdited ? name : name || suggestedName;
-  const [sport, setSport] = useState<Sport>('calcio5');
+  const [sport, setSport] = useState<Sport>(initialSport ?? 'calcio5');
   const [teamColors, setTeamColors] = useState<string[]>([]);
   const [logo, setLogo] = useState<PreparedLogo | null>(null);
   const [loading, setLoading] = useState(false);
+  const isGroup = sportFamily(sport) === 'carte';
 
   async function chooseLogo() {
     try {
@@ -81,24 +88,25 @@ export function CreateTeamForm({
   }
 
   async function create() {
-    if (!isSuperAdmin && effectiveCode.trim().length < 4) return showMessage('Inserisci il codice di creazione squadra');
-    if (teamName.trim().length < 2) return showMessage('Inserisci il nome della squadra');
+    if (teamName.trim().length < 2) return showMessage(isGroup ? 'Inserisci il nome del gruppo' : 'Inserisci il nome della squadra');
     setLoading(true);
     const { data, error } = await supabase.rpc('create_team', {
       p_name: teamName.trim(),
       p_sport: sport,
       p_colors: teamColors,
-      p_creation_code: isSuperAdmin ? null : effectiveCode.trim(),
+      p_creation_code: isSuperAdmin || !effectiveCode.trim() ? null : effectiveCode.trim(),
     });
     if (error) {
       setLoading(false);
-      return showMessage('Errore', errorMessage(error));
+      // oltre le 5 squadre serve il codice: si apre la parte per inserirlo o richiederlo
+      if (errorMessage(error).includes('5 squadre')) setCodeOpen(true);
+      return showMessage('Non è stato possibile creare', errorMessage(error));
     }
     if (logo) {
       try {
         await uploadTeamLogo(data as string, logo);
       } catch (e) {
-        showMessage('Squadra creata, ma il logo non è stato caricato', `Riprova da Impostazioni squadra.\n${errorMessage(e)}`);
+        showMessage('Creata, ma il logo non è stato caricato', `Riprova da Impostazioni squadra.\n${errorMessage(e)}`);
       }
     }
     setLoading(false);
@@ -109,60 +117,59 @@ export function CreateTeamForm({
 
   return (
     <Card>
-      <Text style={[styles.cardTitle, { marginBottom: 4 }]}>Crea una nuova squadra</Text>
-      <Muted style={{ marginBottom: 12 }}>
-        Diventerai l’amministratore della squadra.
-        {isSuperAdmin ? '' : ' Per crearla serve un codice di creazione, che ricevi da chi gestisce MambApp.'}
-      </Muted>
-      {!isSuperAdmin && (
-        <Segmented
-          options={[
-            { value: 'have', label: 'Ho già un codice' },
-            { value: 'request', label: 'Richiedi un codice' },
-          ]}
-          value={mode}
-          onChange={setChosenMode}
-        />
-      )}
-      {!isSuperAdmin && mode === 'have' && (
-        <>
-          <Field
-            label="Codice di creazione squadra"
-            value={effectiveCode}
-            onChangeText={setCreationCode}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            placeholder="es. SQ-4F7A2C9B"
-          />
-          {status === 'received' && !creationCode ? (
-            <Muted style={{ marginTop: -8, marginBottom: 12 }}>✓ Codice ricevuto con la tua richiesta, già inserito.</Muted>
-          ) : null}
-        </>
-      )}
+      <Text style={[styles.cardTitle, { marginBottom: 4 }]}>{isGroup ? 'Crea un nuovo gruppo' : 'Crea una nuova squadra'}</Text>
+      <Muted style={{ marginBottom: 12 }}>Diventi l’amministratore e poi inviti le altre persone. È gratis.</Muted>
+      {!initialSport && <SportPicker value={sport} onChange={setSport} />}
       <Field
-        label="Nome squadra"
+        label={isGroup ? 'Nome del gruppo' : 'Nome squadra'}
         value={teamName}
         onChangeText={(v) => {
           setName(v);
           setNameEdited(true);
         }}
-        placeholder="es. Real Mambo"
+        placeholder={isGroup ? 'es. Briscola del giovedì' : 'es. Real Mambo'}
       />
-      {!isSuperAdmin && mode === 'request' ? (
+      {initialSport && <SportPicker value={sport} onChange={setSport} />}
+      {showCode && (
+        <>
+          <Segmented
+            options={[
+              { value: 'have', label: 'Ho già un codice' },
+              { value: 'request', label: 'Richiedi un codice' },
+            ]}
+            value={mode}
+            onChange={setChosenMode}
+          />
+          {mode === 'have' && (
+            <>
+              <Field
+                label="Codice di creazione"
+                value={effectiveCode}
+                onChangeText={setCreationCode}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                placeholder="es. SQ-4F7A2C9B"
+              />
+              {status === 'received' && !creationCode ? (
+                <Muted style={{ marginTop: -8, marginBottom: 12 }}>✓ Codice ricevuto con la tua richiesta, già inserito.</Muted>
+              ) : null}
+            </>
+          )}
+        </>
+      )}
+      {showCode && mode === 'request' ? (
         <CodeRequestForm teamName={teamName} request={request} status={status} onSent={reloadRequest} />
       ) : (
         <>
-      <SportPicker value={sport} onChange={setSport} />
-      <TeamColorPicker value={teamColors} onChange={setTeamColors} />
-      <LogoField
-        uri={logo?.uri}
-        name={teamName}
-        teamColors={teamColors}
-        onPick={chooseLogo}
-        onRemove={() => setLogo(null)}
-      />
-      <Button title="Crea squadra" onPress={create} loading={loading} />
+          <TeamColorPicker value={teamColors} onChange={setTeamColors} />
+          <LogoField uri={logo?.uri} name={teamName} teamColors={teamColors} onPick={chooseLogo} onRemove={() => setLogo(null)} />
+          <Button title={isGroup ? 'Crea il gruppo' : 'Crea la squadra'} onPress={create} loading={loading} />
         </>
+      )}
+      {!isSuperAdmin && !showCode && (
+        <Pressable onPress={() => setCodeOpen(true)} hitSlop={8} style={{ alignSelf: 'center', marginTop: 12 }} accessibilityRole="button">
+          <Muted style={{ textDecorationLine: 'underline' }}>Hai un codice di creazione? (serve oltre le 5 squadre)</Muted>
+        </Pressable>
       )}
     </Card>
   );

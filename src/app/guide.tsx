@@ -33,11 +33,11 @@ const SECTIONS: Section[] = [
     icon: 'apps-outline',
     title: 'Sport e giochi',
     steps: [
-      'MambApp non è solo per il calcio: ogni squadra o gruppo sceglie il suo sport o gioco.',
+      'MambApp non è solo per il calcio. Ogni squadra o gruppo sceglie cosa fa, tra due sezioni: Sport e Giochi.',
       'Calcio (a 5, 7, 8 o 11): convocazioni, risultati e marcatrici e marcatori.',
       'Basket (5 contro 5 o 3x3): ruoli del basket, punti della squadra e di ogni persona.',
-      'Carte (briscola, scopa, scala 40): serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
-      'Tutto il resto vale per tutti: bacheca, multe, notifiche, lavandaia e Secret Santa. Se fai parte di gruppi di sport diversi, in “Le tue squadre” li trovi divisi per sport.',
+      'Giochi, per ora le carte: un gruppo di briscola, di scopa, di scala 40, oppure “Più giochi di carte”. Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
+      'Tutto il resto vale per tutti: bacheca, multe, notifiche, lavandaia e Secret Santa. Se fai parte sia di squadre sportive sia di gruppi di gioco, in “Le tue squadre” e nel Profilo li trovi divisi in Sport e Giochi.',
     ],
   },
   {
@@ -54,8 +54,9 @@ const SECTIONS: Section[] = [
     icon: 'shield-outline',
     title: 'Creare una nuova squadra',
     steps: [
-      'Per creare una squadra serve un codice di creazione. In “Crea una nuova squadra” scegli “Richiedi un codice”, scrivi il nome della squadra e invia: quando il codice è pronto ricevi una notifica e lo trovi già inserito. Se ce l’hai già, scegli “Ho già un codice”.',
-      'Registrati, poi in “Crea una nuova squadra” inserisci il codice, il nome, lo sport o il gioco (calcio a 5, 7, 8 o 11, basket o basket 3x3, carte), i colori e, se vuoi, il logo. Lo sport si può cambiare dopo in Impostazioni squadra.',
+      'Registrati e scegli cosa fate insieme: Sport (calcio a 5, 7, 8 o 11, basket o basket 3x3) o Giochi (briscola, scopa, scala 40 o più giochi di carte). Poi tocca “No, creo io la squadra”.',
+      'Scrivi il nome, scegli i colori e, se vuoi, il logo. Non serve nessun codice: è gratis e puoi creare fino a 5 squadre o gruppi. Oltre le 5 serve un codice di creazione, che puoi richiedere dal modulo.',
+      'Lo sport o il gioco si può cambiare dopo in Impostazioni squadra. Per creare un’altra squadra quando ne hai già una: “Le tue squadre” → “Crea una squadra o un gruppo”.',
       'Diventi automaticamente Admin, Mister ed Esattore: potrai poi passare i ruoli ad altri.',
       'Condividi il codice invito che trovi nella scheda Rosa e approva le richieste che arrivano.',
     ],
@@ -100,10 +101,10 @@ const SECTIONS: Section[] = [
     title: 'Carte: serate, partite e classifiche',
     steps: [
       'Admin e mister creano nel calendario una “Serata di gioco” o un “Torneo” e convocano come sempre.',
-      'Dal giorno della serata chiunque del gruppo apre l’evento e tocca “Segna una partita”: sceglie il gioco, chi gioca (uno contro uno o in coppia; nella scala 40 da 2 a 6 persone, anche chi non ha l’app) e i punti.',
+      'Dal giorno della serata chiunque del gruppo apre l’evento e tocca “Segna una partita”: nei gruppi a più giochi sceglie il gioco (negli altri è già scelto), poi chi gioca (uno contro uno o in coppia; nella scala 40 da 2 a 6 persone, anche chi non ha l’app) e i punti.',
       'Briscola e scopa: vince chi fa più punti (a pari punti è pareggio). Scala 40: i punti sono di penalità, vince chi ne ha meno.',
       'Una partita la modifica o la elimina chi l’ha segnata, l’admin o il mister.',
-      'In Home, “Classifiche”: 3 punti a vittoria e 1 a pareggio, per gioco e per serate o tornei. In coppia la vittoria conta per tutte e due.',
+      'In Home, “Classifiche”: 3 punti a vittoria e 1 a pareggio, per serate o tornei (e per gioco, nei gruppi a più giochi). In coppia la vittoria conta per tutte e due.',
     ],
   },
   {

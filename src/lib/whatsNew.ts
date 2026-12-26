@@ -21,6 +21,22 @@ export interface WhatsNewEntry {
 /** dalla piu' recente alla piu' vecchia */
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-giochi-senza-codice',
+    date: '2026-12-28',
+    items: [
+      {
+        icon: 'add-circle-outline',
+        title: 'Crei la squadra senza codice',
+        text: 'Subito e gratis, fino a 5 squadre o gruppi.',
+      },
+      {
+        icon: 'layers-outline',
+        title: 'Sport e Giochi',
+        text: 'Squadre divise tra Sport e Giochi, con un gruppo per ogni gioco di carte.',
+      },
+    ],
+  },
+  {
     id: '2026-12-carte',
     date: '2026-12-27',
     items: [
@@ -31,8 +47,8 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       },
       {
         icon: 'albums-outline',
-        title: 'Squadre divise per sport',
-        text: 'Se giochi a sport diversi, le trovi in sezioni separate.',
+        title: 'Squadre in sezioni separate',
+        text: 'Se fai sport e giochi, li trovi divisi.',
       },
     ],
   },

@@ -11,7 +11,7 @@ import { Badge, Button, colors, HeaderIcon, Muted, Screen, SectionTitle, styles,
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { buildTheme } from '@/lib/theme';
-import { groupBySport } from '@/lib/sport';
+import { groupByCategory } from '@/lib/sport';
 import { roleLabels, SPORT_LABELS, TeamMember } from '@/lib/types';
 
 type Open = 'create' | 'join' | null;
@@ -43,8 +43,8 @@ export default function MyTeamsScreen() {
       </Muted>
 
       {/* squadre di sport diversi: una sezione per sport */}
-      {groupBySport(list).map((g, _i, groups) => (
-        <View key={g.family}>
+      {groupByCategory(list).map((g, _i, groups) => (
+        <View key={g.category}>
           {groups.length > 1 && <SectionTitle>{g.label}</SectionTitle>}
           {g.items.map((m) => (
             <TeamCard key={m.team_id} m={m} selected={m.team_id === current?.team_id && list.length > 1} onPress={() => enter(m)} />
@@ -52,12 +52,12 @@ export default function MyTeamsScreen() {
         </View>
       ))}
 
-      <SectionTitle>Vuoi creare una nuova squadra?</SectionTitle>
+      <SectionTitle>Vuoi creare una squadra o un gruppo?</SectionTitle>
       <Muted style={{ marginBottom: 10 }}>
-        Diventerai l’amministratore. Serve un codice di creazione: se non ce l’hai, puoi richiederlo qui sotto.
+        Diventi l’amministratore e poi inviti le altre persone. È gratis, senza codici.
       </Muted>
       <Button
-        title={open === 'create' ? 'Chiudi' : 'Crea una squadra o richiedi il codice'}
+        title={open === 'create' ? 'Chiudi' : 'Crea una squadra o un gruppo'}
         icon={open === 'create' ? 'chevron-up' : 'add-circle-outline'}
         variant="secondary"
         onPress={() => setOpen(open === 'create' ? null : 'create')}
@@ -65,7 +65,7 @@ export default function MyTeamsScreen() {
       {open === 'create' && <CreateTeamForm onDone={() => router.replace('/')} />}
 
       <Button
-        title={open === 'join' ? 'Chiudi' : 'Ho un codice invito per un’altra squadra'}
+        title={open === 'join' ? 'Chiudi' : 'Ho un codice invito per entrare'}
         icon={open === 'join' ? 'chevron-up' : 'enter-outline'}
         variant="ghost"
         onPress={() => setOpen(open === 'join' ? null : 'join')}

@@ -29,7 +29,7 @@ import { errorMessage, supabase } from '@/lib/supabase';
 import { Attendance, AttendanceOutcome, AttendanceResponse, EventGoal, isGame, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 import { CardMatchesCard } from '@/components/CardMatches';
-import { eventTypesText, useSportTerms } from '@/lib/sport';
+import { cardGameOf, eventTypesText, useSportTerms } from '@/lib/sport';
 
 export default function EventDetailScreen() {
   const theme = useTheme();
@@ -195,6 +195,7 @@ export default function EventDetailScreen() {
           myUserId={userId}
           canManage={perms.canManageTeam}
           canWrite={resultTime}
+          fixedGame={cardGameOf(team.sport)}
         />
       )}
 

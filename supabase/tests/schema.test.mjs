@@ -99,7 +99,6 @@ ok(!!(await denied(null, `select * from fines`)), 'anon non legge le tabelle');
 
 // --- squadra e ingresso ---
 // --- codici di creazione squadra ---
-ok(!!(await denied(admin, `select create_team('Senza codice', 'calcio5')`)), 'senza codice non si crea una squadra');
 ok(!!(await denied(admin, `select create_team('Codice falso', 'calcio5', '{}', 'SQ-FALSO')`)), 'codice inesistente rifiutato');
 ok(!!(await denied(admin, `select admin_create_team_code('x')`)), 'solo il super admin genera codici');
 await db.query(`insert into team_creation_codes (code, note) values ('SQ-TEST0001', 'Mambas'), ('SQ-TEST0002', 'Rossoblu')`);
@@ -1022,6 +1021,26 @@ console.log('\n— Secret Santa —');
   // account eliminato: resta "Ex membro"
   await as(cc, `select delete_my_account()`);
   ok((await count(ca, `select count(*)::int c from card_match_players where display_name='Ex membro' and user_id is null`)) === 2, 'chi elimina l\'account resta nelle partite come "Ex membro"');
+}
+
+// --- 042: gruppi per un gioco di carte e squadre senza codice (fino a 5) ---
+console.log('\n— Giochi e squadre senza codice —');
+{
+  const db = await newDb();
+  const { as, mk } = helpers(db);
+  for (const m of migrations) await applyMigration(db, m);
+  const denied = async (user, q, params) => { try { await as(user, q, params); return false; } catch (e) { return e.message; } };
+  const nuova = await mk('nuova_persona');
+  const sports = ['briscola', 'scopa', 'scala40', 'carte', 'calcio5'];
+  for (const sp of sports) await as(nuova, `select create_team($1, $2) id`, ['Gruppo ' + sp, sp]);
+  ok((await db.query(`select count(*)::int c from teams where created_by=$1`, [nuova])).rows[0].c === 5, 'senza codice si creano fino a 5 squadre o gruppi (anche briscola, scopa, scala 40)');
+  ok((await db.query(`select count(*)::int c from team_members where user_id=$1 and is_admin`, [nuova])).rows[0].c === 5, 'chi crea è admin di ogni squadra');
+  const msg = await denied(nuova, `select create_team('Sesta', 'basket5')`);
+  ok(!!msg && msg.includes('5 squadre'), 'la sesta senza codice è rifiutata con un messaggio chiaro');
+  await db.query(`insert into team_creation_codes (code) values ('SQ-SESTA001')`);
+  ok(!!(await as(nuova, `select create_team('Sesta', 'basket5', '{}', 'SQ-SESTA001') id`)).rows[0].id, 'oltre le 5 si crea con un codice');
+  ok(!!(await denied(nuova, `select create_team('Poker', 'poker')`)), 'sport sconosciuto rifiutato');
+  ok((await db.query(`select plan from teams where name='Gruppo briscola'`)).rows[0].plan === 'free', 'le squadre create senza codice partono nel piano gratuito');
 }
 
 console.log(fails ? `\n${fails} TEST FALLITI` : '\nTutti i test superati');

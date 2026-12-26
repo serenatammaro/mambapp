@@ -14,7 +14,7 @@ import { errorMessage, supabase } from '@/lib/supabase';
 import { roleLabels, SPORT_LABELS } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 import { loadSantaArchive, SantaArchiveItem } from '@/lib/santa';
-import { groupBySport } from '@/lib/sport';
+import { groupByCategory } from '@/lib/sport';
 
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -132,8 +132,8 @@ export default function ProfileScreen() {
       </Card>
 
       <SectionTitle>Le mie squadre</SectionTitle>
-      {groupBySport(memberships).map((g, _i, groups) => (
-        <View key={g.family}>
+      {groupByCategory(memberships).map((g, _i, groups) => (
+        <View key={g.category}>
           {groups.length > 1 && <Text style={[styles.label, { marginTop: 4 }]}>{g.label}</Text>}
       {g.items.map((m) => {
             const active = m.status === 'active';
