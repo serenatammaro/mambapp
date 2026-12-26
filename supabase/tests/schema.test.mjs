@@ -845,7 +845,7 @@ console.log('\n— Secret Santa —');
   ok(wishesBefore > 0 && left.w === wishesBefore && left.e === 0 && left.a === 7, 'pulizia: via solo le esclusioni; restano desideri e abbinamenti');
   // cose passate: si riapre in sola lettura
   const arch = (await as(a, `select * from santa_archive()`)).rows;
-  ok(arch.length === 1 && arch[0].id === santa && arch[0].season === 2026, 'Cose passate: l\'edizione 2026 compare nell\'archivio');
+  ok(arch.length === 1 && arch[0].id === santa && arch[0].season === 2026, 'Ricordi: l\'edizione 2026 compare nell\'archivio');
   const det = (await as(a, `select santa_archive_detail($1) d`, [santa])).rows[0].d;
   ok(det.my_participant && det.assignments.length === 1 && det.assignments[0].giver === det.my_participant, 'archivio: si vede solo il proprio abbinamento');
   ok(det.participants.some((p) => p.wishlist), 'archivio: le liste dei desideri si vedono ancora');
@@ -892,8 +892,8 @@ console.log('\n— Secret Santa —');
 
   await setNow('2028-12-02 12:00+01');
   await db.query(`select santa_cleanup()`);
-  ok((await db.query(`select count(*)::int c from secret_santas where season=2026`)).rows[0].c === 1, 'le edizioni vecchie restano (Cose passate)');
-  ok((await as(a, `select count(*)::int c from santa_archive()`)).rows[0].c === 2, 'Cose passate: tutte le edizioni passate, dalla più recente');
+  ok((await db.query(`select count(*)::int c from secret_santas where season=2026`)).rows[0].c === 1, 'le edizioni vecchie restano (Ricordi)');
+  ok((await as(a, `select count(*)::int c from santa_archive()`)).rows[0].c === 2, 'Ricordi: tutte le edizioni passate, dalla più recente');
   ok((await count(admin, `select count(*)::int c from secret_santas where team_id=$1`, [other])) === 0, 'nessun dato tra squadre');
   await setNow('');
 }

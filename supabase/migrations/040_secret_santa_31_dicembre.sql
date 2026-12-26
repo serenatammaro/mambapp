@@ -1,7 +1,7 @@
 -- Migrazione 040 - Secret Santa:
 -- 1) disponibile solo a dicembre (fino al 31 dicembre, prima era fino al 6 gennaio);
 -- 2) le edizioni passate restano (liste dei desideri, abbinamenti, budget, data e note) e si possono
---    riaprire in sola lettura da Profilo -> "Cose passate". Fuori stagione si cancellano solo le esclusioni.
+--    riaprire in sola lettura da Profilo -> "Ricordi". Fuori stagione si cancellano solo le esclusioni.
 -- Le tabelle restano leggibili solo per l'edizione in corso (le versioni vecchie dell'app non cambiano):
 -- le edizioni passate si leggono con le funzioni santa_archive() e santa_archive_detail().
 

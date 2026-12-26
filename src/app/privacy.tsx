@@ -69,7 +69,7 @@ export default function PrivacyScreen() {
       </P>
       <P>
         Secret Santa: dal 1° gennaio non si può più modificare e le esclusioni vengono cancellate. Partecipanti, liste dei
-        desideri, budget, data, note e abbinamenti restano consultabili dai membri della squadra in Profilo → Cose passate
+        desideri, budget, data, note e abbinamenti restano consultabili dai membri della squadra in Profilo → Ricordi
         (ognuno vede solo il proprio abbinamento, chi ha organizzato li vede tutti) e servono a non ripetere gli abbinamenti
         l’anno dopo. Chi elimina l’account resta solo come “Ex membro”, senza lista dei desideri.
       </P>

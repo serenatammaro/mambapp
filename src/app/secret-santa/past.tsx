@@ -1,4 +1,4 @@
-// Secret Santa di un anno passato, in sola lettura (Profilo -> Cose passate)
+// Secret Santa di un anno passato, in sola lettura (Profilo -> Ricordi)
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';

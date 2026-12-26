@@ -168,10 +168,10 @@ export default function ProfileScreen() {
       {current && <Button title="Entra o crea un'altra squadra" icon="add" variant="secondary" onPress={() => router.push('/join')} />}
       {current && perms.isAdmin && <Button title="Impostazioni squadra" icon="settings-outline" variant="secondary" onPress={() => router.push('/team-settings')} />}
 
-      {/* Cose passate: edizioni concluse (es. Secret Santa degli anni prima), in sola lettura */}
+      {/* Ricordi: edizioni concluse (es. Secret Santa degli anni prima), in sola lettura */}
       {past.length > 0 && (
         <>
-          <SectionTitle>Cose passate</SectionTitle>
+          <SectionTitle>Ricordi</SectionTitle>
           {past.map((p) => (
             <Card key={p.id} onPress={() => router.push({ pathname: '/secret-santa/past', params: { id: p.id } })}>
               <View style={[styles.row, { gap: 10 }]}>

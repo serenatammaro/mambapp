@@ -26,7 +26,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     items: [
       {
         icon: 'gift-outline',
-        title: 'Cose passate',
+        title: 'Ricordi',
         text: 'Dal Profilo riapri i Secret Santa degli anni scorsi.',
       },
     ],

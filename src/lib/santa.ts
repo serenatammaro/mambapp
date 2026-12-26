@@ -75,7 +75,7 @@ export const SANTA_COLORS = {
   snow: '#A9CCE3',
 };
 
-/** Edizione passata nell'elenco "Cose passate" (funzione santa_archive, migrazione 040) */
+/** Edizione passata nell'elenco "Ricordi" (funzione santa_archive, migrazione 040) */
 export interface SantaArchiveItem {
   id: string;
   team_id: string;
