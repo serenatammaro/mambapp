@@ -11,6 +11,7 @@ import { Badge, Button, colors, HeaderIcon, Muted, Screen, SectionTitle, styles,
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { buildTheme } from '@/lib/theme';
+import { groupBySport } from '@/lib/sport';
 import { roleLabels, SPORT_LABELS, TeamMember } from '@/lib/types';
 
 type Open = 'create' | 'join' | null;
@@ -41,8 +42,14 @@ export default function MyTeamsScreen() {
         {list.length > 1 ? 'Scegli la squadra in cui entrare.' : 'Tocca la squadra per entrare.'}
       </Muted>
 
-      {list.map((m) => (
-        <TeamCard key={m.team_id} m={m} selected={m.team_id === current?.team_id && list.length > 1} onPress={() => enter(m)} />
+      {/* squadre di sport diversi: una sezione per sport */}
+      {groupBySport(list).map((g, _i, groups) => (
+        <View key={g.family}>
+          {groups.length > 1 && <SectionTitle>{g.label}</SectionTitle>}
+          {g.items.map((m) => (
+            <TeamCard key={m.team_id} m={m} selected={m.team_id === current?.team_id && list.length > 1} onPress={() => enter(m)} />
+          ))}
+        </View>
       ))}
 
       <SectionTitle>Vuoi creare una nuova squadra?</SectionTitle>

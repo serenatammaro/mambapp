@@ -1,4 +1,4 @@
-// Scelta dello sport della squadra: prima lo sport (Calcio / Basket), poi il formato (a 5, a 7... / 5 contro 5, 3x3)
+// Scelta dello sport della squadra: prima lo sport (Calcio / Basket / Carte), poi il formato (a 5, a 7... / 5 contro 5, 3x3)
 import { View } from 'react-native';
 import { Muted, Segmented } from '@/components/ui';
 import { SPORT_FAMILIES, sportFamily, SportFamily } from '@/lib/sport';
@@ -17,8 +17,14 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
           if (f !== family) onChange(SPORT_FAMILIES.find((x) => x.value === f)!.formats[0].value);
         }}
       />
-      <Muted>Formato</Muted>
-      <Segmented options={formats} value={value} onChange={onChange} />
+      {formats.length > 1 ? (
+        <>
+          <Muted>Formato</Muted>
+          <Segmented options={formats} value={value} onChange={onChange} />
+        </>
+      ) : (
+        <Muted>{formats[0].label}: il gioco si sceglie per ogni partita.</Muted>
+      )}
     </View>
   );
 }

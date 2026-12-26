@@ -9,7 +9,8 @@ import { useData } from '@/hooks/useData';
 import { formatEventWhen } from '@/lib/format';
 import { getPublicTeam, mistersText } from '@/lib/publicApi';
 import { buildTheme } from '@/lib/theme';
-import { eventTypesLabel, POSITION_LABELS, SPORT_LABELS } from '@/lib/types';
+import { POSITION_LABELS, SPORT_LABELS } from '@/lib/types';
+import { eventTypesText, sportFamily } from '@/lib/sport';
 
 export default function PublicTeamScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,7 +46,7 @@ export default function PublicTeamScreen() {
       {!events.length && <Muted>Nessun evento pubblico in programma.</Muted>}
       {events.map((e) => (
         <Card key={e.id}>
-          <Badge text={eventTypesLabel(e.types)} tone={eventTone(e.types)} />
+          <Badge text={eventTypesText(e.types, sportFamily(team.sport))} tone={eventTone(e.types)} />
           <Text style={[styles.cardTitle, { marginTop: 6 }]}>{e.title}</Text>
           {e.opponent ? <Muted>vs {e.opponent}</Muted> : null}
           <Muted>

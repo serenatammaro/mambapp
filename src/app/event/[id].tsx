@@ -26,13 +26,16 @@ import { formatEventWhen } from '@/lib/format';
 import { canSetOutcome, OUTCOME_LABELS } from '@/lib/attendance';
 import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { Attendance, AttendanceOutcome, AttendanceResponse, EventGoal, eventTypesLabel, isGame, TeamEvent, TeamMember } from '@/lib/types';
+import { Attendance, AttendanceOutcome, AttendanceResponse, EventGoal, isGame, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
+import { CardMatchesCard } from '@/components/CardMatches';
+import { eventTypesText, useSportTerms } from '@/lib/sport';
 
 export default function EventDetailScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { team, membership, perms } = useCurrentTeam();
+  const { family } = useSportTerms();
   const userId = membership.user_id;
   const [note, setNote] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
@@ -161,10 +164,10 @@ export default function EventDetailScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <Stack.Screen options={{ title: eventTypesLabel(event.types) }} />
+      <Stack.Screen options={{ title: eventTypesText(event.types, family) }} />
       <Card>
         <View style={[styles.row, { gap: 6 }]}>
-          <Badge text={eventTypesLabel(event.types)} tone={eventTone(event.types)} />
+          <Badge text={eventTypesText(event.types, family)} tone={eventTone(event.types)} />
           <Badge text={event.is_public ? 'Pubblico' : 'Solo squadra'} />
         </View>
         <Text style={[styles.title, { marginTop: 8, marginBottom: 4 }]}>{event.title}</Text>
@@ -182,7 +185,20 @@ export default function EventDetailScreen() {
         {event.notes ? <Text style={{ marginTop: 8, color: colors.text }}>{event.notes}</Text> : null}
       </Card>
 
-      {showResult && (
+      {/* carte: al posto del risultato, le partite giocate nella serata o nel torneo */}
+      {family === 'carte' && isGame(event.types) && (
+        <CardMatchesCard
+          eventId={event.id}
+          teamId={team.id}
+          people={resultPeople}
+          presentIds={resultPeople.filter((p) => p.played).map((p) => p.user_id)}
+          myUserId={userId}
+          canManage={perms.canManageTeam}
+          canWrite={resultTime}
+        />
+      )}
+
+      {showResult && family !== 'carte' && (
         <MatchResultCard
           event={event}
           teamName={team.name}

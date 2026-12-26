@@ -14,6 +14,7 @@ import { errorMessage, supabase } from '@/lib/supabase';
 import { roleLabels, SPORT_LABELS } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 import { loadSantaArchive, SantaArchiveItem } from '@/lib/santa';
+import { groupBySport } from '@/lib/sport';
 
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -131,41 +132,46 @@ export default function ProfileScreen() {
       </Card>
 
       <SectionTitle>Le mie squadre</SectionTitle>
-      {memberships.map((m) => {
-        const active = m.status === 'active';
-        const selected = current?.team_id === m.team_id;
-        return (
-          <Card
-            key={m.team_id}
-            onPress={active && !selected ? () => { selectTeam(m.team_id); router.replace('/'); } : undefined}
-            style={selected ? { borderColor: theme.primary, borderWidth: 2 } : undefined}
-          >
-            <View style={styles.between}>
-              {m.team && <TeamLogo uri={m.team.logo_url} name={m.team.name} teamColors={m.team.colors} size={40} />}
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.cardTitle}>{m.team?.name}</Text>
-                <Muted>
-                  {m.team ? SPORT_LABELS[m.team.sport] : ''} · {roleLabels(m).join(' · ') || 'Membro'}
-                </Muted>
-              </View>
-              {!active ? <Badge text="In attesa" tone="warning" /> : selected ? <Badge text="Attiva" tone="success" /> : <Muted>Tocca per passare</Muted>}
-            </View>
-            {active && (
-              <View style={[styles.between, { marginTop: 10 }]}>
-                <Muted style={{ flex: 1, marginRight: 10 }}>
-                  Mostrami nella pagina pubblica{m.team?.is_public ? '' : ' (quando la squadra sarà pubblica)'}
-                </Muted>
-                <Switch
-                  value={!m.hide_public}
-                  onValueChange={(show) => setPublicVisibility(m.team_id, show)}
-                  trackColor={{ true: theme.primary, false: colors.border }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-            )}
-          </Card>
-        );
-      })}
+      {groupBySport(memberships).map((g, _i, groups) => (
+        <View key={g.family}>
+          {groups.length > 1 && <Text style={[styles.label, { marginTop: 4 }]}>{g.label}</Text>}
+      {g.items.map((m) => {
+            const active = m.status === 'active';
+            const selected = current?.team_id === m.team_id;
+            return (
+              <Card
+                key={m.team_id}
+                onPress={active && !selected ? () => { selectTeam(m.team_id); router.replace('/'); } : undefined}
+                style={selected ? { borderColor: theme.primary, borderWidth: 2 } : undefined}
+              >
+                <View style={styles.between}>
+                  {m.team && <TeamLogo uri={m.team.logo_url} name={m.team.name} teamColors={m.team.colors} size={40} />}
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.cardTitle}>{m.team?.name}</Text>
+                    <Muted>
+                      {m.team ? SPORT_LABELS[m.team.sport] : ''} · {roleLabels(m).join(' · ') || 'Membro'}
+                    </Muted>
+                  </View>
+                  {!active ? <Badge text="In attesa" tone="warning" /> : selected ? <Badge text="Attiva" tone="success" /> : <Muted>Tocca per passare</Muted>}
+                </View>
+                {active && (
+                  <View style={[styles.between, { marginTop: 10 }]}>
+                    <Muted style={{ flex: 1, marginRight: 10 }}>
+                      Mostrami nella pagina pubblica{m.team?.is_public ? '' : ' (quando la squadra sarà pubblica)'}
+                    </Muted>
+                    <Switch
+                      value={!m.hide_public}
+                      onValueChange={(show) => setPublicVisibility(m.team_id, show)}
+                      trackColor={{ true: theme.primary, false: colors.border }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                )}
+              </Card>
+            );
+          })}
+        </View>
+      ))}
       {current && <Button title="Entra o crea un'altra squadra" icon="add" variant="secondary" onPress={() => router.push('/join')} />}
       {current && perms.isAdmin && <Button title="Impostazioni squadra" icon="settings-outline" variant="secondary" onPress={() => router.push('/team-settings')} />}
 

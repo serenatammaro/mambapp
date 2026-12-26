@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { formatEventWhen } from '@/lib/format';
-import { AttendanceResponse, eventTypesLabel, gameOutcome, OUTCOME_COLORS, TeamEvent } from '@/lib/types';
+import { AttendanceResponse, gameOutcome, OUTCOME_COLORS, TeamEvent } from '@/lib/types';
+import { eventTypesText, useSportTerms } from '@/lib/sport';
 import { Badge, Card, colors, Muted, styles } from './ui';
 
 export const RESPONSE_LABELS: Record<AttendanceResponse, { text: string; tone: 'success' | 'danger' | 'warning' }> = {
@@ -15,11 +16,12 @@ export const RESPONSE_LABELS: Record<AttendanceResponse, { text: string; tone: '
 export const eventTone = (types: TeamEvent['types']) => (types?.includes('match') ? 'danger' : 'success');
 
 export function EventCard({ event, myResponse }: { event: TeamEvent; myResponse?: AttendanceResponse | null }) {
+  const { family } = useSportTerms();
   return (
     <Card onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}>
       <View style={styles.between}>
         <View style={[styles.row, { gap: 6, flex: 1 }]}>
-          <Badge text={eventTypesLabel(event.types)} tone={eventTone(event.types)} />
+          <Badge text={eventTypesText(event.types, family)} tone={eventTone(event.types)} />
           {event.is_public && <Ionicons name="globe-outline" size={16} color={colors.muted} accessibilityLabel="Evento pubblico" />}
         </View>
         {myResponse ? <Badge text={RESPONSE_LABELS[myResponse].text} tone={RESPONSE_LABELS[myResponse].tone} /> : null}

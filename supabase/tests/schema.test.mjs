@@ -979,5 +979,50 @@ console.log('\n— Secret Santa —');
   await setNow('');
 }
 
+// --- carte: segnapunti (briscola, scopa, scala 40) ---
+{
+  const capo = await mk('capo_carte'), ca = await mk('carte_a'), cb = await mk('carte_b'), cc = await mk('carte_c'), cfuori = await mk('carte_fuori');
+  await db.query(`insert into team_creation_codes (code) values ('SQ-CARTE001')`);
+  const tc = (await as(capo, `select create_team('Briscolari', 'carte', '{}', 'SQ-CARTE001') id`)).rows[0].id;
+  ok(!!tc, 'carte: si crea un gruppo con sport "carte"');
+  const codeC = (await db.query('select invite_code from teams where id=$1', [tc])).rows[0].invite_code;
+  for (const u of [ca, cb, cc]) await as(u, `select join_team($1)`, [codeC]);
+  await as(capo, `update team_members set status='active' where team_id=$1`, [tc]);
+  const ev = (await as(capo, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{match}','Serata',now(),$2) returning id`, [tc, capo])).rows[0].id;
+  const side = (points, ...players) => ({ points, players: players.map((p) => (p.length === 36 ? { user_id: p } : { name: p })) });
+  const save = (u, game, sides, id = null) => as(u, `select card_match_save($1, $2, $3, $4) id`, [id, ev, game, JSON.stringify(sides)]);
+
+  // briscola a coppie, con una persona senza app
+  const m1 = (await save(ca, 'briscola', [side(75, ca, cb), side(45, cc, 'Nonno Bepi')])).rows[0].id;
+  const rows = (await as(cb, `select display_name, side, points, winner from card_match_players where match_id=$1 order by side, display_name`, [m1])).rows;
+  ok(rows.length === 4 && rows.filter((r) => r.winner).length === 2 && rows.find((r) => r.display_name === 'Nonno Bepi')?.winner === false, 'briscola a coppie: vince la coppia con più punti');
+  // pari = pareggio
+  const m2 = (await save(cb, 'briscola', [side(60, ca), side(60, cb)])).rows[0].id;
+  ok((await count(ca, `select count(*)::int c from card_match_players where match_id=$1 and winner`, [m2])) === 0, 'briscola 60 a 60: pareggio');
+  // scala 40: vince chi ha meno punti
+  const m3 = (await save(cc, 'scala40', [side(101, ca), side(12, cb), side(55, cc)])).rows[0].id;
+  ok((await as(ca, `select display_name from card_match_players where match_id=$1 and winner`, [m3])).rows[0]?.display_name === 'carte_b', 'scala 40: vince chi ha meno punti');
+  // controlli
+  ok(!!(await denied(ca, `select card_match_save(null, $1, 'briscola', $2)`, [ev, JSON.stringify([side(70, ca, cb), side(50, cc)])])), 'coppia contro singolo: rifiutato');
+  ok(!!(await denied(ca, `select card_match_save(null, $1, 'scopa', $2)`, [ev, JSON.stringify([side(11, ca), side(5, ca)])])), 'la stessa persona due volte: rifiutato');
+  ok(!!(await denied(ca, `select card_match_save(null, $1, 'scala40', $2)`, [ev, JSON.stringify([side(10, ca)])])), 'scala 40 da soli: rifiutato');
+  ok(!!(await denied(ca, `select card_match_save(null, $1, 'poker', $2)`, [ev, JSON.stringify([side(1, ca), side(2, cb)])])), 'gioco sconosciuto: rifiutato');
+  ok(!!(await denied(ca, `select card_match_save(null, $1, 'scopa', $2)`, [ev, JSON.stringify([side(11, ca), side(5, cfuori)])])), 'persona di fuori: rifiutata');
+  ok(!!(await denied(cfuori, `select card_match_save(null, $1, 'scopa', $2)`, [ev, JSON.stringify([side(11, ca), side(5, cb)])])), 'chi non è del gruppo non segna partite');
+  ok((await count(cfuori, `select count(*)::int c from card_matches`)) === 0 && (await count(cfuori, `select count(*)::int c from card_match_players`)) === 0, 'chi non è del gruppo non vede le partite');
+  ok(!!(await denied(ca, `insert into card_matches (team_id, event_id, game) values ($1, $2, 'scopa')`, [tc, ev])), 'niente scritture dirette');
+  // modifiche: chi l'ha segnata o admin/mister
+  ok(!!(await denied(cc, `select card_match_save($1, $2, 'briscola', $3)`, [m1, ev, JSON.stringify([side(80, ca, cb), side(40, cc, 'Nonno Bepi')])])), 'non si modifica la partita segnata da altri');
+  await save(capo, 'briscola', [side(40, ca, cb), side(80, cc, 'Nonno Bepi')], m1);
+  const winners = (await as(ca, `select display_name from card_match_players where match_id=$1 and winner`, [m1])).rows.map((r) => r.display_name).sort();
+  ok(winners.join(',') === 'Nonno Bepi,carte_c', 'l\'admin corregge la partita: cambia chi vince');
+  ok(!!(await denied(cc, `select card_match_delete($1)`, [m2])), 'non si elimina la partita segnata da altri');
+  await as(cb, `select card_match_delete($1)`, [m2]);
+  ok((await count(ca, `select count(*)::int c from card_matches where team_id=$1`, [tc])) === 2, 'chi l\'ha segnata la elimina');
+  // account eliminato: resta "Ex membro"
+  await as(cc, `select delete_my_account()`);
+  ok((await count(ca, `select count(*)::int c from card_match_players where display_name='Ex membro' and user_id is null`)) === 2, 'chi elimina l\'account resta nelle partite come "Ex membro"');
+}
+
 console.log(fails ? `\n${fails} TEST FALLITI` : '\nTutti i test superati');
 process.exit(fails ? 1 : 0);

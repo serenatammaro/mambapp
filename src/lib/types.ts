@@ -1,7 +1,7 @@
 // Tipi che rispecchiano le tabelle in supabase/migrations/
 
 export type MemberStatus = 'pending' | 'active';
-export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11' | 'basket5' | 'basket3';
+export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11' | 'basket5' | 'basket3' | 'carte';
 export type Position =
   | 'portiere' | 'difensore' | 'centrocampista' | 'attaccante' | 'universale'
   | 'playmaker' | 'guardia' | 'ala' | 'ala_grande' | 'centro';
@@ -177,6 +177,7 @@ export const SPORT_LABELS: Record<Sport, string> = {
   calcio11: 'Calcio a 11',
   basket5: 'Basket',
   basket3: 'Basket 3x3',
+  carte: 'Carte',
 };
 
 export const POSITION_LABELS: Record<Position, string> = {

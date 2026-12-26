@@ -12,7 +12,7 @@ import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
 import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useFeature } from '@/lib/plans';
-import { sportTerms } from '@/lib/sport';
+import { sportFamily, sportTerms } from '@/lib/sport';
 import { currentDraw, dayName, formatLaundryDay, LaundryDraw } from '@/lib/laundry';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
@@ -171,7 +171,21 @@ export default function HomeScreen() {
         ) : null}
       </Card>
 
-      {hasStats && (
+      {/* carte: classifiche del gruppo (sempre disponibili) */}
+      {sportFamily(team.sport) === 'carte' && (
+        <Card onPress={() => router.push('/cards')} style={{ marginTop: 12 }}>
+          <View style={[styles.row, { gap: 12 }]}>
+            <Text style={{ fontSize: 24 }}>🃏</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Classifiche</Text>
+              <Muted>Briscola, scopa e scala 40: chi vince di più nelle serate e nei tornei</Muted>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+          </View>
+        </Card>
+      )}
+
+      {hasStats && sportFamily(team.sport) !== 'carte' && (
         <Card onPress={() => router.push('/stats')} style={{ marginTop: 12 }}>
           <View style={[styles.row, { gap: 12 }]}>
             <Ionicons name="stats-chart" size={24} color={theme.primary} />

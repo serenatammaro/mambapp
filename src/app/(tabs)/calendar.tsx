@@ -8,7 +8,8 @@ import { Button, Card, Empty, Loading, Muted, Screen, Segmented, styles } from '
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { supabase } from '@/lib/supabase';
-import { AttendanceResponse, EVENT_LABELS, EVENT_TYPES, EventType, TeamEvent } from '@/lib/types';
+import { AttendanceResponse, EventType, TeamEvent } from '@/lib/types';
+import { eventLabel, eventTypesFor, useSportTerms } from '@/lib/sport';
 
 type Filter = 'upcoming' | 'past';
 type Period = 'all' | 'week' | 'month' | 'custom';
@@ -54,13 +55,14 @@ export default function CalendarScreen() {
     setTo(f === 'upcoming' ? addDays(today, 30) : today);
   }
 
+  const { family } = useSportTerms();
   const all = data?.events ?? [];
   const authorName = (id: string | null) => (id ? (data?.authors.get(id) ?? 'Ex membro') : 'Ex membro');
   const authors = [...new Map(all.map((e) => [e.created_by ?? 'ex', authorName(e.created_by)])).entries()].sort((a, b) =>
     a[1].localeCompare(b[1], 'it', { sensitivity: 'base' }),
   );
   // tipi presenti nella scheda (piu' quello scelto, anche se qui non ce ne sono)
-  const typesUsed = EVENT_TYPES.filter((t) => t === type || all.some((e) => (e.types?.length ? e.types : ['social']).includes(t)));
+  const typesUsed = eventTypesFor(family).filter((t) => t === type || all.some((e) => (e.types?.length ? e.types : ['social']).includes(t)));
 
   const today = startOfDay(new Date());
   const range: [Date, Date] | null =
@@ -122,8 +124,8 @@ export default function CalendarScreen() {
           <Text style={[styles.label, { marginBottom: 6 }]}>Tipo</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
             <FilterChip label="Tutti" on={type === null} onPress={() => setType(null)} />
-            {(typesUsed.length ? typesUsed : EVENT_TYPES).map((t) => (
-              <FilterChip key={t} label={EVENT_LABELS[t]} on={type === t} onPress={() => setType(t)} />
+            {(typesUsed.length ? typesUsed : eventTypesFor(family)).map((t) => (
+              <FilterChip key={t} label={eventLabel(t, family)} on={type === t} onPress={() => setType(t)} />
             ))}
           </View>
           {authors.length > 1 && (

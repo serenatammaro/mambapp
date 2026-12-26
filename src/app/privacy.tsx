@@ -32,6 +32,11 @@ export default function PrivacyScreen() {
       </P>
       <P>• Notifiche: l’identificativo del dispositivo per le notifiche push, se le autorizzi.</P>
       <P>
+        • Carte (solo per i gruppi di carte): le partite segnate nelle serate e nei tornei, cioè gioco, chi ha giocato
+        (anche nomi di persone senza app scritti da chi segna la partita), punti e chi ha vinto. Le vedono solo i membri
+        del gruppo.
+      </P>
+      <P>
         • Secret Santa (solo dal 1° al 31 dicembre, se la squadra lo organizza): partecipanti, eventuali nomi di persone
         senza app aggiunti da chi organizza, lista dei desideri, budget, data dello scambio, esclusioni e abbinamenti.
       </P>

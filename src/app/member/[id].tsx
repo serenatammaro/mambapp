@@ -21,6 +21,7 @@ export default function MemberScreen() {
   const { reload: reloadTeams } = useTeam();
   const isMe = id === membership.user_id;
   const hasStats = useFeature('stats');
+  const { family: memberFamily } = useSportTerms();
 
   const { data, loading, reload } = useData(async () => {
     const [m, f] = await Promise.all([
@@ -59,10 +60,10 @@ export default function MemberScreen() {
             ))}
           </View>
         </View>
-        <Muted>{m.position ? POSITION_LABELS[m.position] : 'Ruolo non indicato'}</Muted>
+        {memberFamily !== 'carte' && <Muted>{m.position ? POSITION_LABELS[m.position] : 'Ruolo non indicato'}</Muted>}
       </Card>
 
-      {hasStats && (perms.canManageTeam || isMe) && (
+      {hasStats && memberFamily !== 'carte' && (perms.canManageTeam || isMe) && (
         <Button
           title={isMe ? 'Le mie statistiche' : 'Statistiche'}
           icon="stats-chart-outline"
@@ -153,9 +154,14 @@ function MemberEditor({
   return (
     <>
       <SectionTitle>Modifica</SectionTitle>
+      {/* carte: niente numero di maglia e ruolo in campo */}
+      {family !== 'carte' && (
+        <>
       <Field label="Numero di maglia" value={number} onChangeText={setNumber} keyboardType="number-pad" maxLength={2} />
       <Muted style={{ marginBottom: 6 }}>{family === 'basket' ? 'Ruolo' : 'Ruolo in campo'}</Muted>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+        </>
+      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: positions.length ? 14 : 0 }}>
         {positions.map((p) => (
           <Button
             key={p}

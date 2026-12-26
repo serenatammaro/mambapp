@@ -4,6 +4,8 @@ import { router, Stack } from 'expo-router';
 import { ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { CardsShield } from '@/components/brand/CardsShield';
+import { sportFamily } from '@/lib/sport';
 import { Button, colors, HeaderIcon, Muted, Screen, styles } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
@@ -28,6 +30,17 @@ const NEWS: Section = {
 const SECTIONS: Section[] = [
   ...(NEWS.steps.length ? [NEWS] : []),
   {
+    icon: 'apps-outline',
+    title: 'Sport e giochi',
+    steps: [
+      'MambApp non è solo per il calcio: ogni squadra o gruppo sceglie il suo sport o gioco.',
+      'Calcio (a 5, 7, 8 o 11): convocazioni, risultati e marcatrici e marcatori.',
+      'Basket (5 contro 5 o 3x3): ruoli del basket, punti della squadra e di ogni persona.',
+      'Carte (briscola, scopa, scala 40): serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
+      'Tutto il resto vale per tutti: bacheca, multe, notifiche, lavandaia e Secret Santa. Se fai parte di gruppi di sport diversi, in “Le tue squadre” li trovi divisi per sport.',
+    ],
+  },
+  {
     icon: 'person-add-outline',
     title: 'Entrare nella tua squadra',
     steps: [
@@ -42,7 +55,7 @@ const SECTIONS: Section[] = [
     title: 'Creare una nuova squadra',
     steps: [
       'Per creare una squadra serve un codice di creazione. In “Crea una nuova squadra” scegli “Richiedi un codice”, scrivi il nome della squadra e invia: quando il codice è pronto ricevi una notifica e lo trovi già inserito. Se ce l’hai già, scegli “Ho già un codice”.',
-      'Registrati, poi in “Crea una nuova squadra” inserisci il codice, il nome, lo sport (calcio a 5, 7, 8 o 11, basket o basket 3x3), i colori e, se vuoi, il logo. Lo sport si può cambiare dopo in Impostazioni squadra.',
+      'Registrati, poi in “Crea una nuova squadra” inserisci il codice, il nome, lo sport o il gioco (calcio a 5, 7, 8 o 11, basket o basket 3x3, carte), i colori e, se vuoi, il logo. Lo sport si può cambiare dopo in Impostazioni squadra.',
       'Diventi automaticamente Admin, Mister ed Esattore: potrai poi passare i ruoli ad altri.',
       'Condividi il codice invito che trovi nella scheda Rosa e approva le richieste che arrivano.',
     ],
@@ -80,6 +93,17 @@ const SECTIONS: Section[] = [
       'I gol di chi non è in app o gli autogol non vanno assegnati: contano solo nel risultato.',
       'Tutta la squadra vede il risultato nella pagina della partita e nel calendario (verde vinta, giallo pareggio, rosso persa).',
       'Basket: al posto dei gol si inseriscono i punti, della squadra e di ogni persona; il numero si può anche scrivere direttamente toccandolo.',
+    ],
+  },
+  {
+    icon: 'layers-outline',
+    title: 'Carte: serate, partite e classifiche',
+    steps: [
+      'Admin e mister creano nel calendario una “Serata di gioco” o un “Torneo” e convocano come sempre.',
+      'Dal giorno della serata chiunque del gruppo apre l’evento e tocca “Segna una partita”: sceglie il gioco, chi gioca (uno contro uno o in coppia; nella scala 40 da 2 a 6 persone, anche chi non ha l’app) e i punti.',
+      'Briscola e scopa: vince chi fa più punti (a pari punti è pareggio). Scala 40: i punti sono di penalità, vince chi ne ha meno.',
+      'Una partita la modifica o la elimina chi l’ha segnata, l’admin o il mister.',
+      'In Home, “Classifiche”: 3 punti a vittoria e 1 a pareggio, per gioco e per serate o tornei. In coppia la vittoria conta per tutte e due.',
     ],
   },
   {
@@ -184,7 +208,8 @@ export default function GuideScreen() {
     <Screen>
       <Stack.Screen options={{ headerLeft: () => <HeaderIcon name="close" onPress={close} />, headerBackVisible: false }} />
       <View style={{ alignItems: 'center', marginBottom: 16 }}>
-        <BrandLogo size={90} />
+        {/* lo scudo segue lo sport della squadra scelta (carte: asso e coppe) */}
+        {sportFamily(current?.team?.sport) === 'carte' ? <CardsShield size={90} /> : <BrandLogo size={90} />}
         <Text style={[styles.title, { marginTop: 10, marginBottom: 4 }]}>Come funziona</Text>
         <Muted style={{ textAlign: 'center' }}>
           MambApp gestisce la vita della squadra: rosa, calendario, convocazioni, risultati, multe e comunicazioni.

@@ -8,7 +8,8 @@ import { Button, colors, Field, Muted, Screen, SectionTitle, showMessage, styles
 import { useCurrentTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { EVENT_LABELS, EVENT_TYPES, EventType, TeamMember } from '@/lib/types';
+import { EventType, TeamMember } from '@/lib/types';
+import { eventLabel, eventTypesFor, useSportTerms } from '@/lib/sport';
 
 function defaultStart() {
   const d = new Date();
@@ -27,6 +28,7 @@ function defaultEnd(start: Date) {
 
 export default function NewEventScreen() {
   const theme = useTheme();
+  const { family } = useSportTerms();
   const { team, membership, perms } = useCurrentTeam();
   const [types, setTypes] = useState<EventType[]>(['training']);
   const [title, setTitle] = useState('Allenamento');
@@ -71,7 +73,7 @@ export default function NewEventScreen() {
     if (!next.length) return; // almeno un tipo
     setTypes(next);
     // titolo automatico finche' non viene scritto a mano
-    if (!titleTouched) setTitle(next.map((x) => EVENT_LABELS[x]).join(' e '));
+    if (!titleTouched) setTitle(next.map((x) => eventLabel(x, family)).join(' e '));
   }
 
   function changeStart(d: Date) {
@@ -133,7 +135,7 @@ export default function NewEventScreen() {
     <Screen>
       <Text style={styles.label}>Tipo di evento (anche più di uno)</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-        {EVENT_TYPES.map((t) => {
+        {eventTypesFor(family).map((t) => {
           const on = types.includes(t);
           return (
             <Pressable
@@ -155,7 +157,7 @@ export default function NewEventScreen() {
               ]}
             >
               <Ionicons name={on ? 'checkbox' : 'square-outline'} size={16} color={on ? theme.onPrimary : theme.primary} />
-              <Text style={{ color: on ? theme.onPrimary : theme.primary, fontWeight: '600' }}>{EVENT_LABELS[t]}</Text>
+              <Text style={{ color: on ? theme.onPrimary : theme.primary, fontWeight: '600' }}>{eventLabel(t, family)}</Text>
             </Pressable>
           );
         })}

@@ -21,6 +21,22 @@ export interface WhatsNewEntry {
 /** dalla piu' recente alla piu' vecchia */
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-carte',
+    date: '2026-12-27',
+    items: [
+      {
+        icon: 'layers-outline',
+        title: 'Arrivano le carte',
+        text: 'Briscola, scopa e scala 40: partite segnate nelle serate e classifiche del gruppo.',
+      },
+      {
+        icon: 'albums-outline',
+        title: 'Squadre divise per sport',
+        text: 'Se giochi a sport diversi, le trovi in sezioni separate.',
+      },
+    ],
+  },
+  {
     id: '2026-12-cose-passate',
     date: '2026-12-26',
     items: [
