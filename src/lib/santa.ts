@@ -74,3 +74,35 @@ export const SANTA_COLORS = {
   gold: '#C9A227',
   snow: '#A9CCE3',
 };
+
+/** Edizione passata nell'elenco "Cose passate" (funzione santa_archive, migrazione 040) */
+export interface SantaArchiveItem {
+  id: string;
+  team_id: string;
+  team_name: string;
+  season: number;
+  participants: number;
+}
+
+/** Edizione passata aperta in sola lettura (funzione santa_archive_detail) */
+export interface SantaArchiveDetail {
+  id: string;
+  team_id: string;
+  team_name: string;
+  season: number;
+  budget: string | null;
+  exchange_date: string | null;
+  notes: string | null;
+  organizer: string | null;
+  my_participant: string | null;
+  participants: { id: string; name: string; wishlist: string | null }[];
+  /** il proprio abbinamento; chi ha organizzato li vede tutti */
+  assignments: { giver: string; receiver: string }[];
+}
+
+/** Edizioni passate (vuoto se il database non e' ancora aggiornato) */
+export async function loadSantaArchive(): Promise<SantaArchiveItem[]> {
+  const { data, error } = await supabase.rpc('santa_archive');
+  if (error) return [];
+  return (data ?? []) as SantaArchiveItem[];
+}

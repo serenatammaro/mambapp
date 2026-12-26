@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Switch, Text, View } from 'react-native';
 import { Badge, Button, Card, colors, confirmAction, Field, Muted, Screen, SectionTitle, showMessage, styles } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
@@ -12,6 +13,7 @@ import { registerForPush, unregisterPush } from '@/lib/notifications';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { roleLabels, SPORT_LABELS } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
+import { loadSantaArchive, SantaArchiveItem } from '@/lib/santa';
 
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -19,6 +21,15 @@ export default function ProfileScreen() {
   const { memberships, current, selectTeam, perms, reload: reloadTeams } = useTeam();
   const [username, setUsername] = useState(profile?.username ?? '');
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [past, setPast] = useState<SantaArchiveItem[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    loadSantaArchive().then((list) => alive && setPast(list));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function setPublicVisibility(teamId: string, show: boolean) {
     const { error } = await supabase.rpc('set_my_public_visibility', { p_team: teamId, p_hidden: !show });
@@ -156,6 +167,27 @@ export default function ProfileScreen() {
       })}
       {current && <Button title="Entra o crea un'altra squadra" icon="add" variant="secondary" onPress={() => router.push('/join')} />}
       {current && perms.isAdmin && <Button title="Impostazioni squadra" icon="settings-outline" variant="secondary" onPress={() => router.push('/team-settings')} />}
+
+      {/* Cose passate: edizioni concluse (es. Secret Santa degli anni prima), in sola lettura */}
+      {past.length > 0 && (
+        <>
+          <SectionTitle>Cose passate</SectionTitle>
+          {past.map((p) => (
+            <Card key={p.id} onPress={() => router.push({ pathname: '/secret-santa/past', params: { id: p.id } })}>
+              <View style={[styles.row, { gap: 10 }]}>
+                <Ionicons name="gift-outline" size={22} color={theme.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardTitle}>Secret Santa {p.season}</Text>
+                  <Muted>
+                    {p.team_name} · {p.participants} partecipanti
+                  </Muted>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </View>
+            </Card>
+          ))}
+        </>
+      )}
 
       <SectionTitle>Account</SectionTitle>
       <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />

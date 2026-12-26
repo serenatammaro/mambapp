@@ -68,9 +68,10 @@ export default function PrivacyScreen() {
         membro”.
       </P>
       <P>
-        Secret Santa: il 1° gennaio sparisce dall’app; liste dei desideri, note, budget ed esclusioni vengono cancellati.
-        Restano solo partecipanti e abbinamenti dell’ultima edizione, per evitare di ripeterli l’anno dopo, e poi vengono
-        cancellati anche quelli.
+        Secret Santa: dal 1° gennaio non si può più modificare e le esclusioni vengono cancellate. Partecipanti, liste dei
+        desideri, budget, data, note e abbinamenti restano consultabili dai membri della squadra in Profilo → Cose passate
+        (ognuno vede solo il proprio abbinamento, chi ha organizzato li vede tutti) e servono a non ripetere gli abbinamenti
+        l’anno dopo. Chi elimina l’account resta solo come “Ex membro”, senza lista dei desideri.
       </P>
 
       <SectionTitle>I tuoi diritti</SectionTitle>

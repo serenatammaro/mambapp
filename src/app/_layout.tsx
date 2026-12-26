@@ -97,6 +97,7 @@ function RootNavigator() {
         <Stack.Screen name="team-settings" options={{ title: 'Impostazioni squadra' }} />
         <Stack.Screen name="secret-santa/index" options={{ title: 'Secret Santa' }} />
         <Stack.Screen name="secret-santa/manage" options={{ title: 'Babbo Natale' }} />
+        <Stack.Screen name="secret-santa/past" options={{ title: 'Secret Santa' }} />
         <Stack.Screen name="join" options={{ title: 'Altra squadra', presentation: 'modal' }} />
         {/* il pannello esiste solo per il super admin: per gli altri la pagina non c'e' */}
         <Stack.Protected guard={!!profile?.is_super_admin}>

@@ -147,6 +147,15 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    icon: 'gift-outline',
+    title: 'Secret Santa (a dicembre)',
+    steps: [
+      'Dal 1° al 31 dicembre un admin può organizzare il Secret Santa dalla Home: diventa Babbo Natale, sceglie chi partecipa e fa il sorteggio.',
+      'Ognuno scopre in privato a chi fa il regalo e scrive la sua lista dei desideri, che vedono gli altri partecipanti.',
+      'Finito dicembre lo ritrovi in Profilo → Cose passate, in sola lettura: il tuo abbinamento e le liste dei desideri.',
+    ],
+  },
+  {
     icon: 'help-circle-outline',
     title: 'Problemi di accesso',
     steps: [

@@ -21,6 +21,17 @@ export interface WhatsNewEntry {
 /** dalla piu' recente alla piu' vecchia */
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-cose-passate',
+    date: '2026-12-26',
+    items: [
+      {
+        icon: 'gift-outline',
+        title: 'Cose passate',
+        text: 'Dal Profilo riapri i Secret Santa degli anni scorsi.',
+      },
+    ],
+  },
+  {
     id: '2026-12-basket',
     date: '2026-12-22',
     items: [
