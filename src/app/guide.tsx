@@ -3,9 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { BrandLogo } from '@/components/brand/BrandLogo';
-import { CardsShield } from '@/components/brand/CardsShield';
-import { sportFamily } from '@/lib/sport';
+import { SportShield } from '@/components/brand/SportShield';
 import { Button, colors, HeaderIcon, Muted, Screen, styles } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
@@ -210,7 +208,7 @@ export default function GuideScreen() {
       <Stack.Screen options={{ headerLeft: () => <HeaderIcon name="close" onPress={close} />, headerBackVisible: false }} />
       <View style={{ alignItems: 'center', marginBottom: 16 }}>
         {/* lo scudo segue lo sport della squadra scelta (carte: asso e coppe) */}
-        {sportFamily(current?.team?.sport) === 'carte' ? <CardsShield size={90} /> : <BrandLogo size={90} />}
+        <SportShield sport={current?.team?.sport} size={90} />
         <Text style={[styles.title, { marginTop: 10, marginBottom: 4 }]}>Come funziona</Text>
         <Muted style={{ textAlign: 'center' }}>
           MambApp gestisce la vita della squadra: rosa, calendario, convocazioni, risultati, multe e comunicazioni.
