@@ -10,7 +10,7 @@ import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
 import { openLaundryDraw } from '@/lib/laundry';
 import { storage } from '@/lib/storage';
-import { watchForUpdates } from '@/lib/updates';
+import { postponeAutoReload, watchForUpdates } from '@/lib/updates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/hooks/useTheme';
 
@@ -186,7 +186,8 @@ function usePushSetup(userId: string | undefined, ready: boolean) {
       const id = response.notification.request.identifier;
       if (handledPushes.has(id) || storage.getItem(LAST_PUSH_KEY) === id) return;
       handledPushes.add(id);
-      storage.setItem(LAST_PUSH_KEY, id);
+      // niente riavvio automatico per un aggiornamento mentre si apre la pagina della notifica
+      postponeAutoReload();
       setPending(response);
     };
     // app aperta (da chiusa) toccando la notifica
@@ -201,11 +202,6 @@ function usePushSetup(userId: string | undefined, ready: boolean) {
     // dopo il primo giro di navigazione (useLanding), cosi' la pagina della notifica resta in cima
     const timer = setTimeout(async () => {
       setPending(null);
-      try {
-        await Notifications.clearLastNotificationResponseAsync();
-      } catch {
-        // versioni vecchie dell'app: non serve
-      }
       const data = pending.notification.request.content.data as Record<string, string>;
       // la notifica riguarda un'altra squadra: prima si passa a quella squadra
       const teamId = await teamOfPush(data);
@@ -228,6 +224,14 @@ function usePushSetup(userId: string | undefined, ready: boolean) {
       } else if (data?.type === 'fine') router.push('/(tabs)/fines');
       else if (data?.type === 'announcement') router.push('/(tabs)/board');
       else router.push('/notifications');
+      // notifica aperta: non va riaperta ai prossimi avvii (lo si segna solo ora, cosi' se l'app
+      // si chiude a meta' la notifica si riapre al prossimo avvio)
+      storage.setItem(LAST_PUSH_KEY, pending.notification.request.identifier);
+      try {
+        await Notifications.clearLastNotificationResponseAsync();
+      } catch {
+        // versioni vecchie dell'app: non serve
+      }
     }, 50);
     return () => clearTimeout(timer);
   }, [pending, ready, userId]);

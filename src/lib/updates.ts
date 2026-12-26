@@ -6,6 +6,11 @@ import * as Updates from 'expo-updates';
 import { Alert, AppState, Platform } from 'react-native';
 
 let checking = false;
+// app aperta toccando una notifica: non si riavvia da sola (si perderebbe la pagina della notifica)
+let noAutoReload = false;
+export function postponeAutoReload() {
+  noAutoReload = true;
+}
 // oltre questo tempo dall'apertura non si riavvia piu' da soli: si chiede
 const AUTO_RELOAD_MS = 15000;
 const startedAt = Date.now();
@@ -17,7 +22,7 @@ async function checkForUpdate() {
     const result = await Updates.checkForUpdateAsync();
     if (!result.isAvailable) return;
     await Updates.fetchUpdateAsync();
-    if (Date.now() - startedAt < AUTO_RELOAD_MS) {
+    if (!noAutoReload && Date.now() - startedAt < AUTO_RELOAD_MS) {
       await Updates.reloadAsync();
       return;
     }
