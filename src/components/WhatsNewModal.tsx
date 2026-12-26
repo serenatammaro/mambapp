@@ -1,7 +1,8 @@
 // Finestra "App aggiornata! Ecco le novità": si apre una volta sola dopo l'uscita di funzionalità nuove.
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
@@ -63,6 +64,18 @@ export function WhatsNewModal() {
           <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
             <Button title="Ho capito" onPress={close} />
           </View>
+          <Pressable
+            onPress={() => {
+              close();
+              router.push('/guide');
+            }}
+            hitSlop={8}
+            style={[local.link]}
+            accessibilityRole="link"
+          >
+            <Ionicons name="help-circle-outline" size={16} color={theme.primary} />
+            <Text style={[local.linkText, { color: theme.primary }]}>Come funziona MambApp</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -86,4 +99,6 @@ const local = StyleSheet.create({
   item: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   itemTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
   itemText: { fontSize: 14, color: colors.muted, marginTop: 2, lineHeight: 20 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  linkText: { fontSize: 15, fontWeight: '600' },
 });

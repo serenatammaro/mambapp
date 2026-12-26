@@ -1,6 +1,6 @@
 // "App aggiornata, ecco le novità": elenco delle funzionalità nuove.
 // Si aggiunge una voce IN CIMA solo quando esce una funzionalità nuova (non per le correzioni):
-// chi apre l'app dopo quella data la vede una volta sola.
+// chi apre l'app dopo quella data la vede una volta sola. Testi brevissimi: i dettagli stanno nella guida.
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 
@@ -13,7 +13,7 @@ export interface WhatsNewItem {
 export interface WhatsNewEntry {
   /** identificativo unico, non va mai cambiato */
   id: string;
-  /** giorno di uscita (AAAA-MM-GG): chi si e' registrato dopo non la vede, per lui e' tutto nuovo */
+  /** giorno di uscita (AAAA-MM-GG, non mostrato): chi si e' registrato dopo non la vede, per lui e' tutto nuovo */
   date: string;
   items: WhatsNewItem[];
 }
@@ -27,12 +27,12 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       {
         icon: 'basketball-outline',
         title: 'Ora puoi scegliere lo sport',
-        text: 'Oltre al calcio c’è il basket, a 5 contro 5 o 3x3. Ruoli, punti, risultati e classifiche usano le parole del basket.',
+        text: 'Calcio o basket (5 contro 5 e 3x3), con ruoli e punti del basket.',
       },
       {
         icon: 'swap-horizontal-outline',
         title: 'Cambia sport quando vuoi',
-        text: 'Chi gestisce la squadra lo sceglie in Impostazioni squadra, alla voce Sport.',
+        text: 'Da Impostazioni squadra.',
       },
     ],
   },

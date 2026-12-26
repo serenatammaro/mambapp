@@ -18,16 +18,11 @@ interface Section {
   steps: ReactNode[];
 }
 
-const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-
 /** "Novità": si aggiorna da sola con l'elenco delle funzionalità nuove (src/lib/whatsNew.ts) */
 const NEWS: Section = {
   icon: 'sparkles-outline',
   title: 'Novità',
-  steps: WHATS_NEW.flatMap((entry) => {
-    const [y, m, d] = entry.date.split('-').map(Number);
-    return entry.items.map((item) => `${d} ${MONTHS[m - 1]} ${y} · ${item.title}: ${item.text}`);
-  }),
+  steps: WHATS_NEW.flatMap((entry) => entry.items.map((item) => `${item.title}. ${item.text}`)),
 };
 
 const SECTIONS: Section[] = [
