@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, Switch, Text, View } from 'react-native';
 import { Badge, Button, Card, colors, confirmAction, Field, Muted, Screen, SectionTitle, showMessage, styles } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { ContactTeam } from '@/components/ContactTeam';
@@ -22,6 +22,7 @@ export default function ProfileScreen() {
   const [username, setUsername] = useState(profile?.username ?? '');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [past, setPast] = useState<SantaArchiveItem[]>([]);
+  const [memoriesOpen, setMemoriesOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -168,25 +169,44 @@ export default function ProfileScreen() {
       {current && <Button title="Entra o crea un'altra squadra" icon="add" variant="secondary" onPress={() => router.push('/join')} />}
       {current && perms.isAdmin && <Button title="Impostazioni squadra" icon="settings-outline" variant="secondary" onPress={() => router.push('/team-settings')} />}
 
-      {/* Ricordi: edizioni concluse (es. Secret Santa degli anni prima), in sola lettura */}
+      {/* Ricordi: cose concluse, in sola lettura. Si apre a fisarmonica; dentro, una sezione per tipo
+          (per ora il Secret Santa, solo per chi ne ha avuto uno) */}
       {past.length > 0 && (
-        <>
-          <SectionTitle>Ricordi</SectionTitle>
-          {past.map((p) => (
-            <Card key={p.id} onPress={() => router.push({ pathname: '/secret-santa/past', params: { id: p.id } })}>
-              <View style={[styles.row, { gap: 10 }]}>
-                <Ionicons name="gift-outline" size={22} color={theme.primary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTitle}>Secret Santa {p.season}</Text>
-                  <Muted>
-                    {p.team_name} · {p.participants} partecipanti
-                  </Muted>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        <Card style={{ marginTop: 18 }}>
+          <Pressable
+            onPress={() => setMemoriesOpen(!memoriesOpen)}
+            style={[styles.row, { gap: 10 }]}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: memoriesOpen }}
+          >
+            <Ionicons name="time-outline" size={22} color={theme.primary} />
+            <Text style={[styles.cardTitle, { flex: 1 }]}>Ricordi</Text>
+            <Ionicons name={memoriesOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
+          </Pressable>
+          {memoriesOpen && (
+            <View style={{ marginTop: 12 }}>
+              <View style={[styles.row, { gap: 6, marginBottom: 4 }]}>
+                <Ionicons name="gift-outline" size={16} color={colors.muted} />
+                <Text style={styles.label}>Secret Santa</Text>
               </View>
-            </Card>
-          ))}
-        </>
+              {past.map((p) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() => router.push({ pathname: '/secret-santa/past', params: { id: p.id } })}
+                  style={({ pressed }) => [styles.row, { gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>Natale {p.season}</Text>
+                    <Muted>
+                      {p.team_name} · {p.participants} partecipanti
+                    </Muted>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </Card>
       )}
 
       <SectionTitle>Account</SectionTitle>
