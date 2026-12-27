@@ -10,6 +10,9 @@ const canPlaySound = Platform.OS === 'web' || !!requireOptionalNativeModule('Exp
 export const SOUNDS = {
   bells: () => require('../../assets/sounds/campanelline.wav'),
   washer: () => require('../../assets/sounds/lavatrice.wav'),
+  // Capodanno: tre "pum" con lo scoppiettio, e un luccichio per i segni zodiacali
+  fireworks: () => require('../../assets/sounds/fuochi.wav'),
+  sparkle: () => require('../../assets/sounds/oroscopo.wav'),
 };
 
 export function playSound(name: keyof typeof SOUNDS, volume = 0.6) {

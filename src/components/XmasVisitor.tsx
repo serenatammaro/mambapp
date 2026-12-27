@@ -322,7 +322,8 @@ export function XmasVisitor({ bottom = 70, active = true }: { bottom?: number; a
   useEffect(() => {
     if (!visit) return;
     if (visit.who === 'fireworks') {
-      // i fuochi si accendono e spariscono da soli, poi la prossima visita
+      // i fuochi si accendono (pum!) e spariscono da soli, poi la prossima visita
+      playSound('fireworks', 0.5);
       clear();
       timer.current = setTimeout(() => {
         setVisit(null);
@@ -331,7 +332,7 @@ export function XmasVisitor({ bottom = 70, active = true }: { bottom?: number; a
       return;
     }
     slide.setValue(0);
-    if (visit.who !== 'zodiac') playSound('bells');
+    playSound(visit.who === 'zodiac' ? 'sparkle' : 'bells');
     Animated.spring(slide, { toValue: 1, friction: 6, tension: 50, useNativeDriver: native }).start();
     const wobble = Animated.loop(
       Animated.sequence([
