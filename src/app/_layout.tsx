@@ -8,7 +8,9 @@ import { colors, HeaderIcon, Loading, styles } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
+import { Snowfall } from '@/components/Snowfall';
 import { openLaundryDraw } from '@/lib/laundry';
+import { isWinterSeason } from '@/lib/santa';
 import { storage } from '@/lib/storage';
 import { postponeAutoReload, watchForUpdates } from '@/lib/updates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -119,6 +121,8 @@ function RootNavigator() {
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       <Stack.Screen name="delete-account" options={{ title: 'Eliminare l’account' }} />
     </Stack>
+    {/* neve in tutta l'app dal 1° dicembre al 6 gennaio (non intercetta i tocchi) */}
+    {isWinterSeason() && <Snowfall count={18} />}
     {/* la "lavatrice" della lavandaia: si apre sopra qualsiasi pagina */}
     {hasTeam && <LaundryPopupHost />}
     </>

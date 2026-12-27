@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { SantaHero } from '@/components/SantaParts';
-import { Snowfall } from '@/components/Snowfall';
 import { Button, Card, colors, confirmAction, Empty, Field, Loading, Muted, Screen, SectionTitle, showMessage, styles } from '@/components/ui';
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
@@ -112,7 +111,6 @@ export default function SecretSantaScreen() {
             <Empty text="La squadra non ha ancora organizzato il Secret Santa: chiedi a un admin!" icon="gift-outline" />
           )}
         </Screen>
-        <Snowfall />
       </View>
     );
   }
@@ -238,7 +236,6 @@ export default function SecretSantaScreen() {
           <Button small title="Diventa Babbo Natale" icon="swap-horizontal" variant="ghost" onPress={becomeBabbo} />
         )}
       </Screen>
-      <Snowfall />
       <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
         <Pressable
           onPress={() => setViewing(null)}

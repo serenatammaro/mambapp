@@ -57,7 +57,7 @@ function FallingFlake({ flake, height }: { flake: Flake; height: number }) {
   );
 }
 
-export function Snowfall() {
+export function Snowfall({ count = FLAKES }: { count?: number } = {}) {
   const { width, height } = useWindowDimensions();
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
 
@@ -70,7 +70,7 @@ export function Snowfall() {
   // posizioni sparse calcolate una volta sola per larghezza dello schermo
   const flakes = useMemo<Flake[]>(
     () =>
-      Array.from({ length: FLAKES }, (_, i) => ({
+      Array.from({ length: count }, (_, i) => ({
         x: rnd(i, 1) * (width - 20),
         size: 10 + rnd(i, 2) * 14,
         duration: 7000 + rnd(i, 3) * 7000,
@@ -79,7 +79,7 @@ export function Snowfall() {
         sway: 10 + rnd(i, 5) * 25,
         opacity: 0.45 + rnd(i, 6) * 0.5,
       })),
-    [width],
+    [width, count],
   );
 
   if (reduceMotion !== false) return null;

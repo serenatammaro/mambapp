@@ -179,6 +179,17 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    icon: 'snow-outline',
+    title: 'Le feste in MambApp',
+    steps: [
+      'Dal 1° dicembre al 6 gennaio la neve cade in tutta l’app.',
+      'Fino al 26 dicembre si affacciano Babbo Natale e la renna: toccali per una battuta di Natale.',
+      'Dal 27 dicembre al 2 gennaio, fuochi d’artificio e segni zodiacali: tocca il segno per l’oroscopo (inventato) del nuovo anno.',
+      'Dal 3 al 6 gennaio passa la Befana, con le sue battute.',
+      'Se il telefono ha attivo “Riduci movimento” (o “Rimuovi animazioni”), neve e visite non compaiono.',
+    ],
+  },
+  {
     icon: 'help-circle-outline',
     title: 'Problemi di accesso',
     steps: [

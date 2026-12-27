@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { DateTimeField } from '@/components/DateTimeField';
 import { Chip, ChipRow } from '@/components/SantaParts';
-import { Snowfall } from '@/components/Snowfall';
 import { Badge, Button, Card, colors, confirmAction, Empty, Field, Loading, Muted, Screen, SectionTitle, showMessage, styles } from '@/components/ui';
 import { unwrap, useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
@@ -414,7 +413,6 @@ export default function SantaManageScreen() {
           <Button title="Annulla il Secret Santa" icon="trash-outline" variant="danger" onPress={cancelSanta} loading={busy === 'delete'} />
         </View>
       </Screen>
-      <Snowfall />
     </View>
   );
 }

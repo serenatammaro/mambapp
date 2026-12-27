@@ -46,6 +46,26 @@ export function santaSeason(d = new Date()): number | null {
 
 export const isSantaSeason = (d = new Date()) => santaSeason(d) !== null;
 
+/** Feste: dal 1° dicembre al 6 gennaio (neve in tutta l'app e visite in fondo allo schermo) */
+export const isWinterSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+
+/**
+ * Chi passa in fondo allo schermo durante le feste:
+ * fino al 26 dicembre Babbo Natale e la renna, dal 27 dicembre al 2 gennaio Capodanno
+ * (fuochi d'artificio e oroscopo), dal 3 al 6 gennaio la Befana. Fuori dalle feste null.
+ */
+export type FestivePeriod = 'christmas' | 'newyear' | 'epiphany';
+export function festivePeriod(d = new Date()): FestivePeriod | null {
+  const m = d.getMonth(), day = d.getDate();
+  if (m === 11) return day <= 26 ? 'christmas' : 'newyear';
+  if (m === 0 && day <= 2) return 'newyear';
+  if (m === 0 && day <= 6) return 'epiphany';
+  return null;
+}
+
+/** L'anno che arriva (a dicembre è il prossimo) */
+export const comingYear = (d = new Date()) => (d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear());
+
 /** "2026-12-20" -> "20/12/2026" (senza passare dai fusi orari) */
 export function formatDay(day: string): string {
   const [y, m, d] = day.split('-');

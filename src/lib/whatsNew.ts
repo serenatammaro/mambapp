@@ -21,6 +21,22 @@ export interface WhatsNewEntry {
 /** dalla piu' recente alla piu' vecchia */
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-capodanno',
+    date: '2026-12-29',
+    items: [
+      {
+        icon: 'sparkles-outline',
+        title: 'Arriva Capodanno',
+        text: 'Neve in tutta l’app, fuochi d’artificio e un oroscopo inventato per il nuovo anno.',
+      },
+      {
+        icon: 'list-outline',
+        title: 'Gioco di carte più chiaro',
+        text: 'Si sceglie da una tendina, anche “Giochiamo un po’ a tutto”.',
+      },
+    ],
+  },
+  {
     id: '2026-12-giochi-senza-codice',
     date: '2026-12-28',
     items: [
