@@ -1043,5 +1043,32 @@ console.log('\n— Giochi e squadre senza codice —');
   ok((await db.query(`select plan from teams where name='Gruppo briscola'`)).rows[0].plan === 'free', 'le squadre create senza codice partono nel piano gratuito');
 }
 
+console.log('\n— Biliardo —');
+{
+  const db = await newDb();
+  const { as, mk } = helpers(db);
+  for (const m of migrations) await applyMigration(db, m);
+  const denied = async (user, q, params) => { try { await as(user, q, params); return false; } catch (e) { return e.message; } };
+  const capo = await mk('capo_biliardo'), ba = await mk('bil_a'), bb = await mk('bil_b');
+  for (const sp of ['pool', 'birilli5', 'goriziana', 'carambola', 'snooker'])
+    ok(!!(await as(capo, `select create_team($1, $2) id`, ['Gruppo ' + sp, sp])).rows[0].id, `si crea un gruppo di biliardo: ${sp}`);
+  await db.query(`insert into team_creation_codes (code) values ('SQ-BIL00001')`);
+  const tb = (await as(capo, `select create_team('Stecche', 'biliardo', '{}', 'SQ-BIL00001') id`)).rows[0].id;
+  ok(!!tb, 'si crea un gruppo "biliardo" a più tipi');
+  const code = (await db.query('select invite_code from teams where id=$1', [tb])).rows[0].invite_code;
+  for (const u of [ba, bb]) await as(u, `select join_team($1)`, [code]);
+  await as(capo, `update team_members set status='active' where team_id=$1`, [tb]);
+  const ev = (await as(capo, `insert into events (team_id,types,title,starts_at,created_by) values ($1,'{match}','Serata al bar',now(),$2) returning id`, [tb, capo])).rows[0].id;
+  const side = (points, ...players) => ({ points, players: players.map((p) => (p.length === 36 ? { user_id: p } : { name: p })) });
+  const save = (u, game, sides) => as(u, `select card_match_save(null, $1, $2, $3) id`, [ev, game, JSON.stringify(sides)]);
+  const m1 = (await save(ba, 'pool', [side(3, ba), side(1, bb)])).rows[0].id;
+  const w = (await as(bb, `select display_name from card_match_players where match_id=$1 and winner`, [m1])).rows;
+  ok(w.length === 1 && w[0].display_name === 'bil_a', 'pool: vince chi ha vinto più partite');
+  const m2 = (await save(bb, 'birilli5', [side(60, ba, capo), side(48, bb, 'Zio Tonino')])).rows[0].id;
+  ok((await as(ba, `select count(*)::int c from card_match_players where match_id=$1 and winner`, [m2])).rows[0].c === 2, 'all\'italiana in coppia: vince la coppia con più punti');
+  ok(!!(await denied(ba, `select card_match_save(null, $1, 'carambola', $2)`, [ev, JSON.stringify([side(10, ba), side(5, bb), side(3, capo)])])), 'biliardo in tre: rifiutato');
+  ok(!!(await denied(ba, `select card_match_save(null, $1, 'bocce', $2)`, [ev, JSON.stringify([side(1, ba), side(0, bb)])])), 'gioco sconosciuto: rifiutato');
+}
+
 console.log(fails ? `\n${fails} TEST FALLITI` : '\nTutti i test superati');
 process.exit(fails ? 1 : 0);

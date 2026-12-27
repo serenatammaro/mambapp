@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
       'MambApp non è solo per il calcio. Ogni squadra o gruppo sceglie cosa fa, tra due sezioni: Sport e Giochi.',
       'Calcio (a 5, 7, 8 o 11): convocazioni, risultati e marcatrici e marcatori.',
       'Basket (5 contro 5 o 3x3): ruoli del basket, punti della squadra e di ogni persona.',
-      'Giochi, per ora le carte: un gruppo di briscola, di scopa, di scala 40, oppure “Giochiamo un po’ a tutto” (il gioco si sceglie a ogni partita). Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
+      'Giochi: carte (briscola, scopa, scala 40) e biliardo (pool, all’italiana a 5 birilli, goriziana, carambola, snooker). Un gruppo può fare un gioco solo oppure “Giochiamo un po’ a tutto” (il gioco si sceglie a ogni partita). Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
       'Tutto il resto vale per tutti: bacheca, multe, notifiche, lavandaia e Secret Santa. Se fai parte sia di squadre sportive sia di gruppi di gioco, in “Le tue squadre” e nel Profilo li trovi divisi in Sport e Giochi.',
     ],
   },
@@ -52,7 +52,7 @@ const SECTIONS: Section[] = [
     icon: 'shield-outline',
     title: 'Creare una nuova squadra',
     steps: [
-      'Registrati e scegli cosa fate insieme: Sport (calcio a 5, 7, 8 o 11, basket o basket 3x3) o Giochi (briscola, scopa, scala 40 o un po’ di tutto). Poi tocca “No, creo io la squadra”.',
+      'Registrati e scegli cosa fate insieme: Sport (calcio a 5, 7, 8 o 11, basket o basket 3x3) o Giochi (carte o biliardo, un gioco solo o un po’ di tutto). Poi tocca “No, creo io la squadra”.',
       'Scrivi il nome, scegli i colori e, se vuoi, il logo. Non serve nessun codice: è gratis e puoi creare fino a 5 squadre o gruppi. Oltre le 5 serve un codice di creazione, che puoi richiedere dal modulo.',
       'Lo sport o il gioco si può cambiare dopo in Impostazioni squadra. Per creare un’altra squadra quando ne hai già una: “Le tue squadre” → “Crea una squadra o un gruppo”.',
       'Diventi automaticamente Admin, Mister ed Esattore: potrai poi passare i ruoli ad altri.',
@@ -96,11 +96,12 @@ const SECTIONS: Section[] = [
   },
   {
     icon: 'layers-outline',
-    title: 'Carte: serate, partite e classifiche',
+    title: 'Carte e biliardo: serate, partite e classifiche',
     steps: [
       'Admin e mister creano nel calendario una “Serata di gioco” o un “Torneo” e convocano come sempre.',
       'Dal giorno della serata chiunque del gruppo apre l’evento e tocca “Segna una partita”: nei gruppi a più giochi sceglie il gioco (negli altri è già scelto), poi chi gioca (uno contro uno o in coppia; nella scala 40 da 2 a 6 persone, anche chi non ha l’app) e i punti.',
       'Briscola e scopa: vince chi fa più punti (a pari punti è pareggio). Scala 40: i punti sono di penalità, vince chi ne ha meno.',
+      'Biliardo, uno contro uno o in coppia: nel pool si segnano le partite vinte da ognuno (es. al meglio di 5); all’italiana, goriziana, carambola e snooker i punti finali. Vince chi ne ha di più, a pari punti è pareggio.',
       'Una partita la modifica o la elimina chi l’ha segnata, l’admin o il mister.',
       'In Home, “Classifiche”: 3 punti a vittoria e 1 a pareggio, per serate o tornei (e per gioco, nei gruppi a più giochi). In coppia la vittoria conta per tutte e due.',
     ],
@@ -182,11 +183,11 @@ const SECTIONS: Section[] = [
     icon: 'snow-outline',
     title: 'Le feste in MambApp',
     steps: [
-      'Dal 1° dicembre al 6 gennaio la neve cade in tutta l’app.',
+      'Dal 1° dicembre al 6 gennaio la neve cade in tutta l’app e un mucchietto di neve si posa in fondo allo schermo (sopra la barra in basso, senza coprire i pulsanti).',
       'Fino al 26 dicembre si affacciano Babbo Natale e la renna: toccali per una battuta di Natale.',
       'Dal 27 dicembre al 2 gennaio, fuochi d’artificio e segni zodiacali: tocca il segno per l’oroscopo (inventato) del nuovo anno.',
       'Dal 3 al 6 gennaio passa la Befana, con le sue battute.',
-      'Se il telefono ha attivo “Riduci movimento” (o “Rimuovi animazioni”), neve e visite non compaiono.',
+      'Se il telefono ha attivo “Riduci movimento” (o “Rimuovi animazioni”), i fiocchi che cadono e le visite non compaiono (il mucchietto di neve, che sta fermo, resta).',
     ],
   },
   {

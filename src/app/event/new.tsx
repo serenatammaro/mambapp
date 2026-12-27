@@ -9,7 +9,7 @@ import { useCurrentTeam } from '@/hooks/useTeam';
 import { useTheme } from '@/hooks/useTheme';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { EventType, TeamMember } from '@/lib/types';
-import { eventLabel, eventTypesFor, useSportTerms } from '@/lib/sport';
+import { eventLabel, eventTypesFor, isGameFamily, useSportTerms } from '@/lib/sport';
 
 function defaultStart() {
   const d = new Date();
@@ -31,8 +31,8 @@ export default function NewEventScreen() {
   const { family } = useSportTerms();
   const { team, membership, perms } = useCurrentTeam();
   // per le carte si parte dalla serata di gioco (allenamenti e ritiri non ci sono)
-  const [types, setTypes] = useState<EventType[]>([family === 'carte' ? 'match' : 'training']);
-  const [title, setTitle] = useState(family === 'carte' ? 'Serata di gioco' : 'Allenamento');
+  const [types, setTypes] = useState<EventType[]>([isGameFamily(family) ? 'match' : 'training']);
+  const [title, setTitle] = useState(isGameFamily(family) ? 'Serata di gioco' : 'Allenamento');
   const [titleTouched, setTitleTouched] = useState(false);
   const [startsAt, setStartsAt] = useState(defaultStart);
   const [endsAt, setEndsAt] = useState(() => defaultEnd(defaultStart()));
@@ -48,7 +48,7 @@ export default function NewEventScreen() {
   const [saving, setSaving] = useState(false);
 
   const isMatch = types.includes('match');
-  const hasOpponent = family !== 'carte' && (isMatch || types.includes('friendly'));
+  const hasOpponent = !isGameFamily(family) && (isMatch || types.includes('friendly'));
   const isRetreat = types.includes('retreat');
   const eventCount = isRetreat ? 1 : allEventDates(startsAt, weeks, extraDays).length;
   const canConvokeNow = perms.canConvoke && eventCount === 1;

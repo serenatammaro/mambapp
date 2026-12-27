@@ -5,7 +5,7 @@ import { Pressable, Text } from 'react-native';
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { sportFamily } from '@/lib/sport';
+import { isGameFamily, sportFamily } from '@/lib/sport';
 import { Sport } from '@/lib/types';
 import { CodeRequestForm, useMyCodeRequest } from './CodeRequest';
 import { TeamColorPicker } from './TeamColors';
@@ -76,7 +76,7 @@ export function CreateTeamForm({
   const [teamColors, setTeamColors] = useState<string[]>([]);
   const [logo, setLogo] = useState<PreparedLogo | null>(null);
   const [loading, setLoading] = useState(false);
-  const isGroup = sportFamily(sport) === 'carte';
+  const isGroup = isGameFamily(sportFamily(sport));
 
   async function chooseLogo() {
     try {

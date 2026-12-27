@@ -1,4 +1,4 @@
-// Carte: partite di una serata o di un torneo (briscola, scopa, scala 40) e finestra per segnarle
+// Carte e biliardo: partite di una serata o di un torneo (briscola, scopa, scala 40, pool...) e finestra per segnarle
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,7 +6,7 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { Button, Card, colors, confirmAction, Muted, Segmented, showMessage, styles } from '@/components/ui';
 import { useData } from '@/hooks/useData';
 import { useTheme } from '@/hooks/useTheme';
-import { CARD_GAMES, CardGame, CardMatch, gameLabel, loadCardMatches, sidesOf } from '@/lib/cards';
+import { CARD_GAMES, CardGame, CardMatch, gameLabel, gamesOf, GameFamily, loadCardMatches, sidesOf } from '@/lib/cards';
 import { errorMessage, supabase } from '@/lib/supabase';
 
 export interface CardPerson {
@@ -37,9 +37,12 @@ export function CardMatchesCard({
   canManage,
   canWrite,
   fixedGame,
+  family = 'carte',
 }: {
   /** gruppo di un gioco solo: le partite nuove sono di quel gioco */
   fixedGame?: CardGame | null;
+  /** carte o biliardo: quali giochi si possono scegliere */
+  family?: GameFamily;
   eventId: string;
   teamId: string;
   people: CardPerson[];
@@ -108,7 +111,7 @@ export function CardMatchesCard({
             icon="add"
             variant="secondary"
             onPress={() => {
-              const g = fixedGame ?? 'briscola';
+              const g = fixedGame ?? gamesOf(family)[0].value;
               setDraft({ id: null, game: g, pairs: false, sides: emptySides(g, false) });
             }}
           />
@@ -122,6 +125,7 @@ export function CardMatchesCard({
           presentIds={presentIds}
           eventId={eventId}
           fixedGame={fixedGame ?? null}
+          family={family}
           onSaved={() => {
             setDraft(null);
             reload();
@@ -139,9 +143,11 @@ function MatchEditor({
   presentIds,
   eventId,
   fixedGame,
+  family,
   onSaved,
 }: {
   fixedGame: CardGame | null;
+  family: GameFamily;
   draft: Draft;
   setDraft: (d: Draft | null) => void;
   people: CardPerson[];
@@ -236,7 +242,7 @@ function MatchEditor({
               {fixedGame && draft.game === fixedGame ? (
                 <Text style={[styles.label, { marginBottom: 0 }]}>{game.label}</Text>
               ) : (
-                <Segmented options={CARD_GAMES.map((g) => ({ value: g.value, label: g.label }))} value={draft.game} onChange={setGame} />
+                <GameChoice games={gamesOf(family)} value={draft.game} onChange={setGame} />
               )}
               {draft.game !== 'scala40' && (
                 <View style={{ marginTop: 8 }}>
@@ -301,5 +307,29 @@ function MatchEditor({
         </View>
       </View>
     </Modal>
+  );
+}
+
+/** Scelta del gioco: a segmenti se sono pochi (carte), a bottoni che vanno a capo se sono tanti (biliardo) */
+function GameChoice({ games, value, onChange }: { games: { value: CardGame; label: string }[]; value: CardGame; onChange: (g: CardGame) => void }) {
+  const theme = useTheme();
+  if (games.length <= 3) return <Segmented options={games.map((g) => ({ value: g.value, label: g.label }))} value={value} onChange={onChange} />;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {games.map((g) => {
+        const on = g.value === value;
+        return (
+          <Pressable
+            key={g.value}
+            onPress={() => onChange(g.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: theme.primary, backgroundColor: on ? theme.primary : 'transparent' }}
+          >
+            <Text style={{ color: on ? theme.onPrimary : theme.primary, fontWeight: '600' }}>{g.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

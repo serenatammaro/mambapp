@@ -21,6 +21,17 @@ export interface WhatsNewEntry {
 /** dalla piu' recente alla piu' vecchia */
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-biliardo',
+    date: '2026-12-29',
+    items: [
+      {
+        icon: 'ellipse-outline',
+        title: 'Arriva il biliardo',
+        text: 'Pool, all’italiana, goriziana e non solo: crea il tuo gruppo e sfida gli amici.',
+      },
+    ],
+  },
+  {
     id: '2026-12-capodanno',
     date: '2026-12-29',
     items: [

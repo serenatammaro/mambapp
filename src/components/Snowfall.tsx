@@ -1,8 +1,10 @@
 // Fiocchi di neve che scendono sopra la schermata (decorazione, non intercetta i tocchi).
 // Si spengono se il telefono ha attivo "Riduci movimento".
+// SnowPile: mucchietto di neve fermo in fondo allo schermo, più alto agli angoli e basso al centro.
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { SANTA_COLORS } from '@/lib/santa';
 
 const FLAKES = 26;
@@ -88,6 +90,40 @@ export function Snowfall({ count = FLAKES }: { count?: number } = {}) {
       {flakes.map((f, i) => (
         <FallingFlake key={i} flake={f} height={height} />
       ))}
+    </View>
+  );
+}
+
+/** Profilo del mucchietto: altezza (dal basso) in un punto 0..1 della larghezza */
+function pileHeight(t: number, max: number, k: number) {
+  // alto agli angoli, basso al centro (per non coprire la barra in basso), con qualche gobbetta
+  const edge = Math.pow(Math.abs(t - 0.5) * 2, 2.2);
+  const bumps = Math.sin(t * Math.PI * 7 + k) * 0.1 + Math.sin(t * Math.PI * 13 + k * 2) * 0.04;
+  return max * (0.3 + 0.7 * edge + bumps * (0.5 + edge));
+}
+
+function pilePath(width: number, height: number, max: number, k: number) {
+  const steps = 80;
+  let d = `M0 ${height}`;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    d += ` L${(t * width).toFixed(1)} ${(height - pileHeight(t, max, k)).toFixed(1)}`;
+  }
+  return `${d} L${width} ${height} Z`;
+}
+
+/** bottom: da che altezza parte (es. sopra la barra delle schede, come neve su un tetto) */
+export function SnowPile({ max = 28, bottom = 0 }: { max?: number; bottom?: number } = {}) {
+  const { width } = useWindowDimensions();
+  const h = max + 6;
+  const back = useMemo(() => pilePath(width, h, max + 4, 1.7), [width, h, max]);
+  const front = useMemo(() => pilePath(width, h, max, 0), [width, h, max]);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom, height: h }}>
+      <Svg width={width} height={h}>
+        <Path d={back} fill="#C9DDEC" />
+        <Path d={front} fill="#FFFFFF" stroke="#8FB8D6" strokeWidth={1.5} />
+      </Svg>
     </View>
   );
 }

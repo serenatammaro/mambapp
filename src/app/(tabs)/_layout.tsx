@@ -4,9 +4,11 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, HeaderIcon } from '@/components/ui';
+import { SnowPile } from '@/components/Snowfall';
 import { XmasVisitor } from '@/components/XmasVisitor';
 import { useAuth } from '@/hooks/useAuth';
 import { useTeam } from '@/hooks/useTeam';
+import { isWinterSeason } from '@/lib/santa';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -51,6 +53,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="roster" options={{ title: 'Rosa', tabBarIcon: tabIcon('people-outline') }} />
       <Tabs.Screen name="board" options={{ title: 'Bacheca', tabBarIcon: tabIcon('megaphone-outline') }} />
     </Tabs>
+    {/* d'inverno un mucchietto di neve poggia sulla barra in basso, senza coprire le icone */}
+    {isWinterSeason() && <SnowPile bottom={insets.bottom + 49} max={18} />}
     {/* a Natale Babbo Natale o una renna si affacciano ogni tanto sopra la barra in basso */}
     <XmasVisitor bottom={insets.bottom + 62} active={focused} />
     </View>

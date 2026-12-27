@@ -1,12 +1,12 @@
 // Scelta di cosa fa la squadra: prima Sport o Giochi, poi lo sport (Calcio / Basket) e il formato,
-// oppure il gioco di carte da un menu a tendina (Briscola, Scopa, Scala 40 o "un po' a tutto"):
+// oppure il gioco (carte o biliardo) e il tipo da un menu a tendina (es. Briscola, Pool o "un po' a tutto"):
 // la tendina resta comoda anche quando i giochi diventeranno di più.
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors, Muted, Segmented } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
-import { categoryOf, SPORT_CATEGORIES, SPORT_FAMILIES, sportFamily, SportCategory, SportFamily } from '@/lib/sport';
+import { categoryOf, isGameFamily, SPORT_CATEGORIES, SPORT_FAMILIES, sportFamily, SportCategory, SportFamily } from '@/lib/sport';
 import { Sport } from '@/lib/types';
 
 const firstFormat = (f: SportFamily) => SPORT_FAMILIES.find((x) => x.value === f)!.formats[0].value;
@@ -27,7 +27,7 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
       />
       {families.length > 1 && (
         <>
-          <Muted>Sport</Muted>
+          <Muted>{category === 'giochi' ? 'Gioco' : 'Sport'}</Muted>
           <Segmented
             options={families.map((f) => ({ value: f, label: SPORT_FAMILIES.find((x) => x.value === f)!.label }))}
             value={family}
@@ -37,10 +37,10 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
           />
         </>
       )}
-      {family === 'carte' ? (
+      {isGameFamily(family) ? (
         <>
-          <Muted>Gioco di carte</Muted>
-          <Dropdown options={formats} value={value} onChange={onChange} />
+          <Muted>{family === 'carte' ? 'Gioco di carte' : 'Tipo di biliardo'}</Muted>
+          <Dropdown label={family === 'carte' ? 'Gioco di carte' : 'Tipo di biliardo'} options={formats} value={value} onChange={onChange} />
         </>
       ) : (
         <>
@@ -54,10 +54,12 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
 
 /** Tendina: mostra la scelta attuale, toccandola si apre l'elenco */
 function Dropdown({
+  label,
   options,
   value,
   onChange,
 }: {
+  label: string;
   options: { value: Sport; label: string; hint?: string }[];
   value: Sport;
   onChange: (s: Sport) => void;
@@ -71,7 +73,7 @@ function Dropdown({
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`Gioco di carte: ${current.label}`}
+        accessibilityLabel={`${label}: ${current.label}`}
         style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11, gap: 8 }}
       >
         <View style={{ flex: 1 }}>

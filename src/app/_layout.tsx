@@ -8,7 +8,7 @@ import { colors, HeaderIcon, Loading, styles } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { TeamProvider, useTeam } from '@/hooks/useTeam';
 import { configureNotificationHandler, registerForPush } from '@/lib/notifications';
-import { Snowfall } from '@/components/Snowfall';
+import { Snowfall, SnowPile } from '@/components/Snowfall';
 import { openLaundryDraw } from '@/lib/laundry';
 import { isWinterSeason } from '@/lib/santa';
 import { storage } from '@/lib/storage';
@@ -20,6 +20,8 @@ configureNotificationHandler();
 
 // Avvisi noti e innocui di Expo Go su Android (le push richiedono la build di sviluppo)
 LogBox.ignoreLogs(['expo-notifications']);
+
+const TAB_PATHS = ['/', '/calendar', '/fines', '/roster', '/board'];
 
 export default function RootLayout() {
   // aggiornamenti dell'app installata: propone il riavvio quando una nuova versione e' pronta
@@ -49,6 +51,8 @@ function RootNavigator() {
   const loggedIn = !!session;
   const hasTeam = loggedIn && !!current;
   const pushPending = usePushSetup(userId, ready);
+  // nelle schede con la barra in basso il mucchietto di neve lo mette il layout delle schede, sopra la barra
+  const inTabs = TAB_PATHS.includes(usePathname());
   useLanding(ready, loggedIn, hasTeam, pushPending);
 
   if (!ready) return <Loading />;
@@ -109,7 +113,7 @@ function RootNavigator() {
         <Stack.Screen name="account-email" options={{ title: 'Cambia email', presentation: 'modal' }} />
         <Stack.Screen name="stats" options={{ title: 'Statistiche' }} />
         <Stack.Screen name="laundry" options={{ title: 'Lavandaia' }} />
-        <Stack.Screen name="cards" options={{ title: 'Classifiche carte' }} />
+        <Stack.Screen name="cards" options={{ title: 'Classifiche' }} />
       </Stack.Protected>
       {/* guida pubblica: disponibile con e senza account */}
       <Stack.Screen name="guide" options={{ title: 'Come funziona' }} />
@@ -123,6 +127,7 @@ function RootNavigator() {
     </Stack>
     {/* neve in tutta l'app dal 1° dicembre al 6 gennaio (non intercetta i tocchi) */}
     {isWinterSeason() && <Snowfall count={18} />}
+    {isWinterSeason() && !inTabs && <SnowPile />}
     {/* la "lavatrice" della lavandaia: si apre sopra qualsiasi pagina */}
     {hasTeam && <LaundryPopupHost />}
     </>

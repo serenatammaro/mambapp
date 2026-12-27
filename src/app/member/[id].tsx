@@ -6,7 +6,7 @@ import { Badge, Button, Card, colors, confirmAction, Field, Loading, Muted, Scre
 import { unwrap, useData } from '@/hooks/useData';
 import { Avatar } from '@/components/Avatar';
 import { useCurrentTeam, useTeam } from '@/hooks/useTeam';
-import { POSITIONS_BY_FAMILY, useSportTerms } from '@/lib/sport';
+import { isGameFamily, POSITIONS_BY_FAMILY, useSportTerms } from '@/lib/sport';
 import { formatDate, formatEuro } from '@/lib/format';
 import { useFeature } from '@/lib/plans';
 import { errorMessage, supabase } from '@/lib/supabase';
@@ -60,10 +60,10 @@ export default function MemberScreen() {
             ))}
           </View>
         </View>
-        {memberFamily !== 'carte' && <Muted>{m.position ? POSITION_LABELS[m.position] : 'Ruolo non indicato'}</Muted>}
+        {!isGameFamily(memberFamily) && <Muted>{m.position ? POSITION_LABELS[m.position] : 'Ruolo non indicato'}</Muted>}
       </Card>
 
-      {hasStats && memberFamily !== 'carte' && (perms.canManageTeam || isMe) && (
+      {hasStats && !isGameFamily(memberFamily) && (perms.canManageTeam || isMe) && (
         <Button
           title={isMe ? 'Le mie statistiche' : 'Statistiche'}
           icon="stats-chart-outline"
@@ -155,7 +155,7 @@ function MemberEditor({
     <>
       <SectionTitle>Modifica</SectionTitle>
       {/* carte: niente numero di maglia e ruolo in campo */}
-      {family !== 'carte' && (
+      {!isGameFamily(family) && (
         <>
       <Field label="Numero di maglia" value={number} onChangeText={setNumber} keyboardType="number-pad" maxLength={2} />
       <Muted style={{ marginBottom: 6 }}>{family === 'basket' ? 'Ruolo' : 'Ruolo in campo'}</Muted>

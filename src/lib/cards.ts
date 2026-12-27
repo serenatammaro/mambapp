@@ -1,14 +1,25 @@
-// Carte: partite segnate nelle serate e nei tornei (migrazione 041) e classifiche.
+// Carte e biliardo: partite segnate nelle serate e nei tornei (migrazioni 041 e 043) e classifiche.
+// Nel database le tabelle si chiamano card_matches anche per il biliardo.
 import { supabase } from './supabase';
 import type { EventType } from './types';
 
-export type CardGame = 'briscola' | 'scopa' | 'scala40';
+export type CardGame = 'briscola' | 'scopa' | 'scala40' | 'pool' | 'birilli5' | 'goriziana' | 'carambola' | 'snooker';
+/** famiglia del gioco: carte o biliardo */
+export type GameFamily = 'carte' | 'biliardo';
 
-export const CARD_GAMES: { value: CardGame; label: string; hint: string }[] = [
-  { value: 'briscola', label: 'Briscola', hint: 'Punti della partita: in una mano ce ne sono 120 in tutto (60 a 60 è pareggio).' },
-  { value: 'scopa', label: 'Scopa', hint: 'Punti finali di ognuno (es. partita a 11, 21 o 31): vince chi ne ha di più.' },
-  { value: 'scala40', label: 'Scala 40', hint: 'Punti di penalità di ognuno (chi arriva a 101 è fuori): vince chi ne ha meno.' },
+export const CARD_GAMES: { value: CardGame; family: GameFamily; label: string; hint: string }[] = [
+  { value: 'briscola', family: 'carte', label: 'Briscola', hint: 'Punti della partita: in una mano ce ne sono 120 in tutto (60 a 60 è pareggio).' },
+  { value: 'scopa', family: 'carte', label: 'Scopa', hint: 'Punti finali di ognuno (es. partita a 11, 21 o 31): vince chi ne ha di più.' },
+  { value: 'scala40', family: 'carte', label: 'Scala 40', hint: 'Punti di penalità di ognuno (chi arriva a 101 è fuori): vince chi ne ha meno.' },
+  { value: 'pool', family: 'biliardo', label: 'Pool', hint: 'Partite vinte da ognuno (es. al meglio di 5, a palla 8 o palla 9): vince chi ne ha di più.' },
+  { value: 'birilli5', family: 'biliardo', label: 'Italiana', hint: 'Punti finali di ognuno (es. partita ai 60 o agli 80, 5 birilli): vince chi ne ha di più.' },
+  { value: 'goriziana', family: 'biliardo', label: 'Goriziana', hint: 'Punti finali di ognuno (es. partita ai 300 o ai 400, 9 birilli): vince chi ne ha di più.' },
+  { value: 'carambola', family: 'biliardo', label: 'Carambola', hint: 'Punti (carambole) di ognuno: vince chi ne fa di più.' },
+  { value: 'snooker', family: 'biliardo', label: 'Snooker', hint: 'Punti (o frame vinti) di ognuno: vince chi ne ha di più.' },
 ];
+
+/** Giochi di una famiglia (carte o biliardo) */
+export const gamesOf = (family: GameFamily) => CARD_GAMES.filter((g) => g.family === family);
 
 export const gameLabel = (g: CardGame) => CARD_GAMES.find((x) => x.value === g)?.label ?? g;
 
@@ -70,7 +81,7 @@ export interface StandingRow {
   score: number;
 }
 
-/** Classifica: 3 punti a vittoria, 1 a pareggio (briscola e scopa a pari punti) */
+/** Classifica: 3 punti a vittoria, 1 a pareggio (a pari punti, tranne la scala 40) */
 export function standings(matches: CardMatch[]): StandingRow[] {
   const rows = new Map<string, StandingRow>();
   for (const m of matches) {

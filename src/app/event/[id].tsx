@@ -29,7 +29,7 @@ import { errorMessage, supabase } from '@/lib/supabase';
 import { Attendance, AttendanceOutcome, AttendanceResponse, EventGoal, isGame, TeamEvent, TeamMember } from '@/lib/types';
 import { useTheme } from '@/hooks/useTheme';
 import { CardMatchesCard } from '@/components/CardMatches';
-import { cardGameOf, eventTypesText, useSportTerms } from '@/lib/sport';
+import { cardGameOf, eventTypesText, isGameFamily, useSportTerms } from '@/lib/sport';
 
 export default function EventDetailScreen() {
   const theme = useTheme();
@@ -185,8 +185,8 @@ export default function EventDetailScreen() {
         {event.notes ? <Text style={{ marginTop: 8, color: colors.text }}>{event.notes}</Text> : null}
       </Card>
 
-      {/* carte: al posto del risultato, le partite giocate nella serata o nel torneo */}
-      {family === 'carte' && isGame(event.types) && (
+      {/* carte e biliardo: al posto del risultato, le partite giocate nella serata o nel torneo */}
+      {isGameFamily(family) && isGame(event.types) && (
         <CardMatchesCard
           eventId={event.id}
           teamId={team.id}
@@ -196,10 +196,11 @@ export default function EventDetailScreen() {
           canManage={perms.canManageTeam}
           canWrite={resultTime}
           fixedGame={cardGameOf(team.sport)}
+          family={family}
         />
       )}
 
-      {showResult && family !== 'carte' && (
+      {showResult && !isGameFamily(family) && (
         <MatchResultCard
           event={event}
           teamName={team.name}

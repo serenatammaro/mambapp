@@ -1,12 +1,12 @@
-// Carte: classifiche del gruppo (3 punti a vittoria, 1 a pareggio), per gioco e per serate o tornei
+// Carte e biliardo: classifiche del gruppo (3 punti a vittoria, 1 a pareggio), per gioco e per serate o tornei
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Card, colors, Empty, Loading, Muted, Screen, SectionTitle, Segmented, styles } from '@/components/ui';
 import { useData } from '@/hooks/useData';
 import { useCurrentTeam } from '@/hooks/useTeam';
-import { CARD_GAMES, CardGame, gameLabel, loadCardMatches, standings } from '@/lib/cards';
-import { cardGameOf } from '@/lib/sport';
+import { CardGame, gameLabel, gamesOf, loadCardMatches, standings } from '@/lib/cards';
+import { cardGameOf, sportFamily } from '@/lib/sport';
 
 type GameFilter = 'all' | CardGame;
 type KindFilter = 'all' | 'nights' | 'tournaments';
@@ -15,6 +15,7 @@ export default function CardsScreen() {
   const { team } = useCurrentTeam();
   // gruppo di un gioco solo: la classifica è di quel gioco
   const fixed = cardGameOf(team.sport);
+  const games = gamesOf(sportFamily(team.sport) === 'biliardo' ? 'biliardo' : 'carte');
   const [game, setGame] = useState<GameFilter>(fixed ?? 'all');
   const [kind, setKind] = useState<KindFilter>('all');
   const { data, loading, refreshing, reload } = useData(() => loadCardMatches(team.id), [team.id]);
@@ -41,7 +42,7 @@ export default function CardsScreen() {
     <Screen refreshing={refreshing} onRefresh={reload}>
       {showGames && (
         <Segmented<GameFilter>
-          options={[{ value: 'all', label: 'Tutti' }, ...CARD_GAMES.map((g) => ({ value: g.value, label: g.label }))]}
+          options={[{ value: 'all', label: 'Tutti' }, ...games.map((g) => ({ value: g.value, label: g.label }))]}
           value={game}
           onChange={setGame}
         />

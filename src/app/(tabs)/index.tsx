@@ -13,7 +13,7 @@ import { formatDateTime, formatEuro, isFineOverdue } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useFeature } from '@/lib/plans';
 import { gameLabel } from '@/lib/cards';
-import { cardGameOf, sportFamily, sportTerms } from '@/lib/sport';
+import { cardGameOf, isGameFamily, sportFamily, sportTerms } from '@/lib/sport';
 import { currentDraw, dayName, formatLaundryDay, LaundryDraw } from '@/lib/laundry';
 import { isSantaSeason, SANTA_COLORS } from '@/lib/santa';
 import { Announcement, Attendance, Fine, roleLabels, SPORT_LABELS, squadSummaryText, TeamEvent, TeamMember } from '@/lib/types';
@@ -172,15 +172,15 @@ export default function HomeScreen() {
         ) : null}
       </Card>
 
-      {/* carte: classifiche del gruppo (sempre disponibili) */}
-      {sportFamily(team.sport) === 'carte' && (
+      {/* carte e biliardo: classifiche del gruppo (sempre disponibili) */}
+      {isGameFamily(sportFamily(team.sport)) && (
         <Card onPress={() => router.push('/cards')} style={{ marginTop: 12 }}>
           <View style={[styles.row, { gap: 12 }]}>
-            <Text style={{ fontSize: 24 }}>🃏</Text>
+            <Text style={{ fontSize: 24 }}>{sportTerms(team.sport).ball}</Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Classifiche</Text>
               <Muted>
-                {cardGameOf(team.sport) ? gameLabel(cardGameOf(team.sport)!) : 'Briscola, scopa e scala 40'}: chi vince di più nelle serate e nei tornei
+                {cardGameOf(team.sport) ? gameLabel(cardGameOf(team.sport)!) : sportFamily(team.sport) === 'biliardo' ? 'Tutti i tipi di biliardo' : 'Briscola, scopa e scala 40'}: chi vince di più nelle serate e nei tornei
               </Muted>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.muted} />
@@ -188,7 +188,7 @@ export default function HomeScreen() {
         </Card>
       )}
 
-      {hasStats && sportFamily(team.sport) !== 'carte' && (
+      {hasStats && !isGameFamily(sportFamily(team.sport)) && (
         <Card onPress={() => router.push('/stats')} style={{ marginTop: 12 }}>
           <View style={[styles.row, { gap: 12 }]}>
             <Ionicons name="stats-chart" size={24} color={theme.primary} />

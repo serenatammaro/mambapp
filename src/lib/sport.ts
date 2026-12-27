@@ -1,10 +1,13 @@
-// Sport della squadra: famiglie (calcio, basket, carte), formati, ruoli e parole giuste per ognuno.
+// Sport della squadra: famiglie (calcio, basket, carte, biliardo), formati, ruoli e parole giuste per ognuno.
 // Nel database le colonne restano "goals" / "goals_for": per il basket contengono i punti.
 import { useTeam } from '@/hooks/useTeam';
 import type { CardGame } from './cards';
 import { EVENT_LABELS, EVENT_TYPES, EventType, Position, Sport, SPORT_LABELS } from './types';
 
-export type SportFamily = 'calcio' | 'basket' | 'carte';
+export type SportFamily = 'calcio' | 'basket' | 'carte' | 'biliardo';
+
+/** Giochi (carte e biliardo): serate di gioco, partite segnate e classifiche al posto di risultati e statistiche */
+export const isGameFamily = (f: SportFamily): f is 'carte' | 'biliardo' => f === 'carte' || f === 'biliardo';
 
 export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { value: Sport; label: string; hint?: string }[] }[] = [
   {
@@ -36,23 +39,39 @@ export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { val
       { value: 'carte', label: 'Giochiamo un po’ a tutto', hint: 'Briscola, scopa e scala 40: il gioco si sceglie a ogni partita' },
     ],
   },
+  {
+    // biliardo: come le carte, un gruppo per tipo oppure "un po' a tutto"
+    value: 'biliardo',
+    label: 'Biliardo',
+    formats: [
+      { value: 'pool', label: 'Pool', hint: 'Palla 8, palla 9' },
+      { value: 'birilli5', label: 'All’italiana', hint: '5 birilli' },
+      { value: 'goriziana', label: 'Goriziana', hint: '9 birilli' },
+      { value: 'carambola', label: 'Carambola', hint: '3 sponde, libera' },
+      { value: 'snooker', label: 'Snooker' },
+      { value: 'biliardo', label: 'Giochiamo un po’ a tutto', hint: 'Il tipo di biliardo si sceglie a ogni partita' },
+    ],
+  },
 ];
 
-/** Le grandi sezioni: Sport (calcio, basket...) e Giochi (carte, in futuro altri) */
+/** Le grandi sezioni: Sport (calcio, basket...) e Giochi (carte, biliardo...) */
 export type SportCategory = 'sport' | 'giochi';
 export const SPORT_CATEGORIES: { value: SportCategory; label: string; families: SportFamily[] }[] = [
   { value: 'sport', label: 'Sport', families: ['calcio', 'basket'] },
-  { value: 'giochi', label: 'Giochi', families: ['carte'] },
+  { value: 'giochi', label: 'Giochi', families: ['carte', 'biliardo'] },
 ];
-export const categoryOf = (family: SportFamily): SportCategory => (family === 'carte' ? 'giochi' : 'sport');
+export const categoryOf = (family: SportFamily): SportCategory => (isGameFamily(family) ? 'giochi' : 'sport');
 
-/** Gioco di carte del gruppo, se il gruppo è di un gioco solo (briscola, scopa, scala 40) */
+const SINGLE_GAMES: Sport[] = ['briscola', 'scopa', 'scala40', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker'];
+
+/** Gioco del gruppo, se il gruppo è di un gioco solo (es. briscola, pool) */
 export function cardGameOf(sport: Sport | null | undefined): CardGame | null {
-  return sport === 'briscola' || sport === 'scopa' || sport === 'scala40' ? sport : null;
+  return sport && SINGLE_GAMES.includes(sport) ? (sport as CardGame) : null;
 }
 
 export function sportFamily(sport: Sport | null | undefined): SportFamily {
-  if (sport === 'carte' || cardGameOf(sport)) return 'carte';
+  if (sport === 'carte' || sport === 'briscola' || sport === 'scopa' || sport === 'scala40') return 'carte';
+  if (sport === 'biliardo' || cardGameOf(sport)) return 'biliardo';
   return sport?.startsWith('basket') ? 'basket' : 'calcio';
 }
 
@@ -64,6 +83,7 @@ export const POSITIONS_BY_FAMILY: Record<SportFamily, Position[]> = {
   calcio: ['portiere', 'difensore', 'centrocampista', 'attaccante', 'universale'],
   basket: ['playmaker', 'guardia', 'ala', 'ala_grande', 'centro'],
   carte: [],
+  biliardo: [],
 };
 
 /** Parole che cambiano con lo sport (gol / punti, marcatrici / chi ha segnato...) */
@@ -150,23 +170,25 @@ const CARTE: SportTerms = {
   draws: true,
 };
 
+const BILIARDO: SportTerms = { ...CARTE, family: 'biliardo', ball: '🎱' };
+
 export function sportTerms(sport: Sport | null | undefined): SportTerms {
   const family = sportFamily(sport);
-  return family === 'basket' ? BASKET : family === 'carte' ? CARTE : CALCIO;
+  return family === 'basket' ? BASKET : family === 'carte' ? CARTE : family === 'biliardo' ? BILIARDO : CALCIO;
 }
 
-/** Nomi dei tipi di evento: per le carte la "partita" e' la serata di gioco e l'"amichevole" il torneo */
+/** Nomi dei tipi di evento: per i giochi la "partita" e' la serata di gioco e l'"amichevole" il torneo */
 export function eventLabel(type: EventType, family: SportFamily): string {
-  if (family === 'carte') {
+  if (isGameFamily(family)) {
     if (type === 'match') return 'Serata di gioco';
     if (type === 'friendly') return 'Torneo';
   }
   return EVENT_LABELS[type] ?? type;
 }
 
-/** Tipi di evento che si possono scegliere: per le carte niente allenamenti e ritiri */
+/** Tipi di evento che si possono scegliere: per i giochi niente allenamenti e ritiri */
 export function eventTypesFor(family: SportFamily): EventType[] {
-  return family === 'carte' ? ['match', 'friendly', 'social'] : EVENT_TYPES;
+  return isGameFamily(family) ? ['match', 'friendly', 'social'] : EVENT_TYPES;
 }
 
 /** Es. "Amichevole · Sociale" (con i nomi giusti per lo sport) */
