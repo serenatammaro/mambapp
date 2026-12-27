@@ -6,7 +6,7 @@ import { EVENT_LABELS, EVENT_TYPES, EventType, Position, Sport, SPORT_LABELS } f
 
 export type SportFamily = 'calcio' | 'basket' | 'carte';
 
-export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { value: Sport; label: string }[] }[] = [
+export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { value: Sport; label: string; hint?: string }[] }[] = [
   {
     value: 'calcio',
     label: 'Calcio',
@@ -26,14 +26,14 @@ export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { val
     ],
   },
   {
-    // giochi di carte: un gruppo per gioco, oppure "Più giochi" (il gioco si sceglie per ogni partita)
+    // giochi di carte: un gruppo per gioco, oppure "un po' a tutto" (il gioco si sceglie per ogni partita)
     value: 'carte',
     label: 'Carte',
     formats: [
       { value: 'briscola', label: 'Briscola' },
       { value: 'scopa', label: 'Scopa' },
       { value: 'scala40', label: 'Scala 40' },
-      { value: 'carte', label: 'Più giochi' },
+      { value: 'carte', label: 'Giochiamo un po’ a tutto', hint: 'Briscola, scopa e scala 40: il gioco si sceglie a ogni partita' },
     ],
   },
 ];

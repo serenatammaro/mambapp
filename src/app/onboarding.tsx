@@ -38,7 +38,7 @@ const OPTIONS: { category: SportCategory; title: string; subtitle: string; icon:
       { value: 'briscola', label: 'Briscola', hint: 'gruppo di briscola' },
       { value: 'scopa', label: 'Scopa', hint: 'gruppo di scopa' },
       { value: 'scala40', label: 'Scala 40', hint: 'gruppo di scala 40' },
-      { value: 'carte', label: 'Più giochi di carte', hint: 'il gioco si sceglie a ogni partita' },
+      { value: 'carte', label: 'Giochiamo un po’ a tutto', hint: 'briscola, scopa e scala 40: il gioco si sceglie a ogni partita' },
     ],
   },
 ];

@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
       'MambApp non è solo per il calcio. Ogni squadra o gruppo sceglie cosa fa, tra due sezioni: Sport e Giochi.',
       'Calcio (a 5, 7, 8 o 11): convocazioni, risultati e marcatrici e marcatori.',
       'Basket (5 contro 5 o 3x3): ruoli del basket, punti della squadra e di ogni persona.',
-      'Giochi, per ora le carte: un gruppo di briscola, di scopa, di scala 40, oppure “Più giochi di carte”. Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
+      'Giochi, per ora le carte: un gruppo di briscola, di scopa, di scala 40, oppure “Giochiamo un po’ a tutto” (il gioco si sceglie a ogni partita). Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
       'Tutto il resto vale per tutti: bacheca, multe, notifiche, lavandaia e Secret Santa. Se fai parte sia di squadre sportive sia di gruppi di gioco, in “Le tue squadre” e nel Profilo li trovi divisi in Sport e Giochi.',
     ],
   },
@@ -52,7 +52,7 @@ const SECTIONS: Section[] = [
     icon: 'shield-outline',
     title: 'Creare una nuova squadra',
     steps: [
-      'Registrati e scegli cosa fate insieme: Sport (calcio a 5, 7, 8 o 11, basket o basket 3x3) o Giochi (briscola, scopa, scala 40 o più giochi di carte). Poi tocca “No, creo io la squadra”.',
+      'Registrati e scegli cosa fate insieme: Sport (calcio a 5, 7, 8 o 11, basket o basket 3x3) o Giochi (briscola, scopa, scala 40 o un po’ di tutto). Poi tocca “No, creo io la squadra”.',
       'Scrivi il nome, scegli i colori e, se vuoi, il logo. Non serve nessun codice: è gratis e puoi creare fino a 5 squadre o gruppi. Oltre le 5 serve un codice di creazione, che puoi richiedere dal modulo.',
       'Lo sport o il gioco si può cambiare dopo in Impostazioni squadra. Per creare un’altra squadra quando ne hai già una: “Le tue squadre” → “Crea una squadra o un gruppo”.',
       'Diventi automaticamente Admin, Mister ed Esattore: potrai poi passare i ruoli ad altri.',
