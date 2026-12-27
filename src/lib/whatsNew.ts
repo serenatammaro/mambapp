@@ -27,12 +27,12 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       {
         icon: 'sparkles-outline',
         title: 'Arriva Capodanno',
-        text: 'Neve in tutta l’app, fuochi d’artificio e un oroscopo inventato per il nuovo anno.',
+        text: 'Scopri cosa ti riserva il 2027.',
       },
       {
         icon: 'list-outline',
-        title: 'Gioco di carte più chiaro',
-        text: 'Si sceglie da una tendina, anche “Giochiamo un po’ a tutto”.',
+        title: 'Giochi di carte',
+        text: 'Abbiamo migliorato la sezione dei giochi di carte.',
       },
     ],
   },
