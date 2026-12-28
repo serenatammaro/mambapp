@@ -423,7 +423,7 @@ export function XmasVisitor({ bottom = 70, active = true }: { bottom?: number; a
           <Pressable onPress={leave} hitSlop={10} style={styles.close} accessibilityLabel="Chiudi">
             <Ionicons name="close" size={18} color="#7A7F87" />
           </Pressable>
-          <Text style={[styles.who, { color: accent }]}>{zodiac ? `Oroscopo (inventato) del ${comingYear()}` : `${name} dice:`}</Text>
+          <Text style={[styles.who, { color: accent }]}>{zodiac ? `Oroscopo del ${comingYear()}` : `${name} dice:`}</Text>
           <Text style={styles.q}>{joke.q}</Text>
           {joke.open ? (
             <>

@@ -185,7 +185,7 @@ const SECTIONS: Section[] = [
     steps: [
       'Dal 1° dicembre al 6 gennaio la neve cade in tutta l’app e un mucchietto di neve si posa in fondo allo schermo (sopra la barra in basso, senza coprire i pulsanti).',
       'Fino al 26 dicembre si affacciano Babbo Natale e la renna: toccali per una battuta di Natale.',
-      'Dal 27 dicembre al 2 gennaio, fuochi d’artificio e segni zodiacali: tocca il segno per l’oroscopo (inventato) del nuovo anno.',
+      'Dal 27 dicembre al 2 gennaio, fuochi d’artificio e segni zodiacali: tocca il segno per l’oroscopo del nuovo anno.',
       'Dal 3 al 6 gennaio passa la Befana, con le sue battute.',
       'Se il telefono ha attivo “Riduci movimento” (o “Rimuovi animazioni”), i fiocchi che cadono e le visite non compaiono (il mucchietto di neve, che sta fermo, resta).',
     ],
