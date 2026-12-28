@@ -1,4 +1,4 @@
-// Scelta di cosa fa la squadra: prima Sport o Giochi, poi lo sport (Calcio / Basket) e il formato,
+// Scelta di cosa fa la squadra: prima Sport o Giochi, poi da una tendina lo sport (Calcio, Basket...) o il gioco
 // e il formato o il gioco da un menu a tendina (es. calcio a 5, Briscola, Pool o "un po' a tutto"):
 // la tendina resta comoda anche quando i giochi diventeranno di più.
 import { Ionicons } from '@expo/vector-icons';
@@ -29,32 +29,33 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
       {families.length > 1 && (
         <>
           <Muted>{category === 'giochi' ? 'Gioco' : 'Sport'}</Muted>
-          <Segmented
+          <Dropdown<SportFamily>
+            label={category === 'giochi' ? 'Gioco' : 'Sport'}
             options={families.map((f) => ({ value: f, label: SPORT_FAMILIES.find((x) => x.value === f)!.label }))}
             value={family}
-            onChange={(f: SportFamily) => {
+            onChange={(f) => {
               if (f !== family) onChange(firstFormat(f));
             }}
           />
         </>
       )}
       <Muted>{pickerLabel}</Muted>
-      <Dropdown label={pickerLabel} options={formats} value={value} onChange={onChange} />
+      <Dropdown<Sport> label={pickerLabel} options={formats} value={value} onChange={onChange} />
     </View>
   );
 }
 
 /** Tendina: mostra la scelta attuale, toccandola si apre l'elenco */
-function Dropdown({
+function Dropdown<T extends string>({
   label,
   options,
   value,
   onChange,
 }: {
   label: string;
-  options: { value: Sport; label: string; hint?: string }[];
-  value: Sport;
-  onChange: (s: Sport) => void;
+  options: { value: T; label: string; hint?: string }[];
+  value: T;
+  onChange: (v: T) => void;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
