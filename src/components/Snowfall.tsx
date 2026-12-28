@@ -4,6 +4,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { SANTA_COLORS } from '@/lib/santa';
 
@@ -112,14 +113,19 @@ function pilePath(width: number, height: number, max: number, k: number) {
   return `${d} L${width} ${height} Z`;
 }
 
-/** bottom: da che altezza parte (es. sopra la barra delle schede, come neve su un tetto) */
-export function SnowPile({ max = 28, bottom = 0 }: { max?: number; bottom?: number } = {}) {
+/**
+ * bottom: da che altezza parte (es. sopra la barra delle schede, come neve su un tetto).
+ * Se manca, poggia appena sopra i pulsanti di sistema del telefono (Home, Indietro di Android, barretta dell'iPhone).
+ */
+export function SnowPile({ max = 28, bottom }: { max?: number; bottom?: number } = {}) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const base = bottom ?? insets.bottom;
   const h = max + 6;
   const back = useMemo(() => pilePath(width, h, max + 4, 1.7), [width, h, max]);
   const front = useMemo(() => pilePath(width, h, max, 0), [width, h, max]);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom, height: h }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: base, height: h }}>
       <Svg width={width} height={h}>
         <Path d={back} fill="#C9DDEC" />
         <Path d={front} fill="#FFFFFF" stroke="#8FB8D6" strokeWidth={1.5} />
