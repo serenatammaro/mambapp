@@ -25,7 +25,8 @@ export function WhatsNewModal() {
       // memoria non disponibile: si considera mai vista
     }
     const entries = unseenWhatsNew(seen, createdAt);
-    if (!entries.length) {
+    const news = entries.flatMap((e) => e.items);
+    if (!news.length) {
       // niente da mostrare (es. account appena creato): le novita' attuali contano come viste
       storage.setItem(WHATS_NEW_SEEN_KEY, WHATS_NEW[0].id);
       return;
@@ -33,7 +34,7 @@ export function WhatsNewModal() {
     // piccola attesa: la finestra compare dopo che la Home si e' aperta
     // (se la Home si chiude subito, es. si passa a "Le tue squadre", la finestra si mostrera' dopo)
     const timer = setTimeout(() => {
-      setItems(entries.flatMap((e) => e.items));
+      setItems(news);
       setOpen(true);
     }, 600);
     return () => clearTimeout(timer);
@@ -47,7 +48,7 @@ export function WhatsNewModal() {
   };
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={open && items.length > 0} transparent animationType="fade" onRequestClose={close}>
       <View style={local.backdrop}>
         <View style={local.card}>
           <View style={[local.badge, { backgroundColor: theme.primaryLight }]}>
@@ -55,7 +56,8 @@ export function WhatsNewModal() {
           </View>
           <Text style={local.title}>App aggiornata!</Text>
           <Text style={local.subtitle}>Ecco le novità</Text>
-          <ScrollView style={{ alignSelf: 'stretch' }} contentContainerStyle={{ gap: 14, paddingVertical: 6 }}>
+          {/* flexGrow 0: sul telefono l'elenco prende l'altezza delle novità (senza, poteva restare alto zero e sembrare vuoto) */}
+          <ScrollView style={{ alignSelf: 'stretch', flexGrow: 0 }} contentContainerStyle={{ gap: 14, paddingVertical: 6 }}>
             {items.map((item) => (
               <View key={item.title} style={local.item}>
                 <Ionicons name={item.icon} size={24} color={theme.primary} style={{ marginTop: 1 }} />
