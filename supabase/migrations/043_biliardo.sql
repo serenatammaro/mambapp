@@ -1,19 +1,21 @@
--- 043: Biliardo tra i Giochi, come le carte.
+-- 043: Biliardo tra i Giochi, come le carte, e il burraco tra le carte.
 --
 -- 1) Lo "sport" di un gruppo può essere il biliardo: un tipo solo (pool, all'italiana a 5 birilli,
 --    goriziana, carambola, snooker) oppure 'biliardo' (si gioca a più tipi e si sceglie a ogni partita).
 -- 2) Le partite di biliardo si segnano come quelle di carte (tabelle card_matches): uno contro uno o
 --    in coppia, vince chi fa più punti (o più partite vinte, nel pool); a pari punti è pareggio.
+-- 3) Burraco: nuovo gioco di carte (gruppo di burraco o partite nei gruppi a più giochi), come la briscola.
+-- Si può rieseguire senza problemi.
 
 alter table public.teams drop constraint if exists teams_sport_check;
 alter table public.teams add constraint teams_sport_check
   check (sport in ('calcio5', 'calcio7', 'calcio8', 'calcio11', 'basket5', 'basket3',
-                   'carte', 'briscola', 'scopa', 'scala40',
+                   'carte', 'briscola', 'scopa', 'scala40', 'burraco',
                    'biliardo', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker'));
 
 alter table public.card_matches drop constraint if exists card_matches_game_check;
 alter table public.card_matches add constraint card_matches_game_check
-  check (game in ('briscola', 'scopa', 'scala40', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker'));
+  check (game in ('briscola', 'scopa', 'scala40', 'burraco', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker'));
 
 /**
  * Salva una partita (nuova se p_match e' null, altrimenti la modifica).
@@ -43,7 +45,7 @@ begin
   if v_team is null or not public.is_active_member_of(v_team, auth.uid()) then
     raise exception 'Evento non trovato';
   end if;
-  if p_game not in ('briscola', 'scopa', 'scala40', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker') then
+  if p_game not in ('briscola', 'scopa', 'scala40', 'burraco', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker') then
     raise exception 'Gioco non valido';
   end if;
 

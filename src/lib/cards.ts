@@ -3,7 +3,7 @@
 import { supabase } from './supabase';
 import type { EventType } from './types';
 
-export type CardGame = 'briscola' | 'scopa' | 'scala40' | 'pool' | 'birilli5' | 'goriziana' | 'carambola' | 'snooker';
+export type CardGame = 'briscola' | 'scopa' | 'scala40' | 'burraco' | 'pool' | 'birilli5' | 'goriziana' | 'carambola' | 'snooker';
 /** famiglia del gioco: carte o biliardo */
 export type GameFamily = 'carte' | 'biliardo';
 
@@ -11,6 +11,7 @@ export const CARD_GAMES: { value: CardGame; family: GameFamily; label: string; h
   { value: 'briscola', family: 'carte', label: 'Briscola', hint: 'Punti della partita: in una mano ce ne sono 120 in tutto (60 a 60 è pareggio).' },
   { value: 'scopa', family: 'carte', label: 'Scopa', hint: 'Punti finali di ognuno (es. partita a 11, 21 o 31): vince chi ne ha di più.' },
   { value: 'scala40', family: 'carte', label: 'Scala 40', hint: 'Punti di penalità di ognuno (chi arriva a 101 è fuori): vince chi ne ha meno.' },
+  { value: 'burraco', family: 'carte', label: 'Burraco', hint: 'Punti finali di ognuno (es. partita ai 2005): vince chi ne ha di più. Di solito in coppia.' },
   { value: 'pool', family: 'biliardo', label: 'Pool', hint: 'Partite vinte da ognuno (es. al meglio di 5, a palla 8 o palla 9): vince chi ne ha di più.' },
   { value: 'birilli5', family: 'biliardo', label: 'Italiana', hint: 'Punti finali di ognuno (es. partita ai 60 o agli 80, 5 birilli): vince chi ne ha di più.' },
   { value: 'goriziana', family: 'biliardo', label: 'Goriziana', hint: 'Punti finali di ognuno (es. partita ai 300 o ai 400, 9 birilli): vince chi ne ha di più.' },

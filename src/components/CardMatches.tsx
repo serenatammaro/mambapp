@@ -1,4 +1,4 @@
-// Carte e biliardo: partite di una serata o di un torneo (briscola, scopa, scala 40, pool...) e finestra per segnarle
+// Carte e biliardo: partite di una serata o di un torneo (briscola, scopa, scala 40, burraco, pool...) e finestra per segnarle
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';

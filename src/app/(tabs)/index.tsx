@@ -180,7 +180,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Classifiche</Text>
               <Muted>
-                {cardGameOf(team.sport) ? gameLabel(cardGameOf(team.sport)!) : sportFamily(team.sport) === 'biliardo' ? 'Tutti i tipi di biliardo' : 'Briscola, scopa e scala 40'}: chi vince di più nelle serate e nei tornei
+                {cardGameOf(team.sport) ? gameLabel(cardGameOf(team.sport)!) : sportFamily(team.sport) === 'biliardo' ? 'Tutti i tipi di biliardo' : 'Briscola, scopa, scala 40 e burraco'}: chi vince di più nelle serate e nei tornei
               </Muted>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.muted} />

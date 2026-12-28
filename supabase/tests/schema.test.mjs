@@ -1052,6 +1052,8 @@ console.log('\n— Biliardo —');
   const capo = await mk('capo_biliardo'), ba = await mk('bil_a'), bb = await mk('bil_b');
   for (const sp of ['pool', 'birilli5', 'goriziana', 'carambola', 'snooker'])
     ok(!!(await as(capo, `select create_team($1, $2) id`, ['Gruppo ' + sp, sp])).rows[0].id, `si crea un gruppo di biliardo: ${sp}`);
+  await db.query(`insert into team_creation_codes (code) values ('SQ-BUR00001')`);
+  ok(!!(await as(capo, `select create_team('Burrachisti', 'burraco', '{}', 'SQ-BUR00001') id`)).rows[0].id, 'si crea un gruppo di burraco');
   await db.query(`insert into team_creation_codes (code) values ('SQ-BIL00001')`);
   const tb = (await as(capo, `select create_team('Stecche', 'biliardo', '{}', 'SQ-BIL00001') id`)).rows[0].id;
   ok(!!tb, 'si crea un gruppo "biliardo" a più tipi');
@@ -1067,6 +1069,8 @@ console.log('\n— Biliardo —');
   const m2 = (await save(bb, 'birilli5', [side(60, ba, capo), side(48, bb, 'Zio Tonino')])).rows[0].id;
   ok((await as(ba, `select count(*)::int c from card_match_players where match_id=$1 and winner`, [m2])).rows[0].c === 2, 'all\'italiana in coppia: vince la coppia con più punti');
   ok(!!(await denied(ba, `select card_match_save(null, $1, 'carambola', $2)`, [ev, JSON.stringify([side(10, ba), side(5, bb), side(3, capo)])])), 'biliardo in tre: rifiutato');
+  const m3 = (await save(ba, 'burraco', [side(2010, ba, capo), side(1450, bb, 'Zia Lina')])).rows[0].id;
+  ok((await as(bb, `select count(*)::int c from card_match_players where match_id=$1 and winner`, [m3])).rows[0].c === 2, 'burraco in coppia: vince chi arriva prima ai 2005');
   ok(!!(await denied(ba, `select card_match_save(null, $1, 'bocce', $2)`, [ev, JSON.stringify([side(1, ba), side(0, bb)])])), 'gioco sconosciuto: rifiutato');
 }
 

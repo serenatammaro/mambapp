@@ -29,6 +29,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
         title: 'Arriva il biliardo',
         text: 'Pool, all’italiana, goriziana e non solo: crea il tuo gruppo e sfida gli amici.',
       },
+      {
+        icon: 'layers-outline',
+        title: 'C’è anche il burraco',
+        text: 'Segna le partite a coppie e scopri chi arriva prima ai 2005.',
+      },
     ],
   },
   {

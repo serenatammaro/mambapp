@@ -1,12 +1,12 @@
 // Scelta di cosa fa la squadra: prima Sport o Giochi, poi lo sport (Calcio / Basket) e il formato,
-// oppure il gioco (carte o biliardo) e il tipo da un menu a tendina (es. Briscola, Pool o "un po' a tutto"):
+// e il formato o il gioco da un menu a tendina (es. calcio a 5, Briscola, Pool o "un po' a tutto"):
 // la tendina resta comoda anche quando i giochi diventeranno di più.
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors, Muted, Segmented } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
-import { categoryOf, isGameFamily, SPORT_CATEGORIES, SPORT_FAMILIES, sportFamily, SportCategory, SportFamily } from '@/lib/sport';
+import { categoryOf, SPORT_CATEGORIES, SPORT_FAMILIES, sportFamily, SportCategory, SportFamily } from '@/lib/sport';
 import { Sport } from '@/lib/types';
 
 const firstFormat = (f: SportFamily) => SPORT_FAMILIES.find((x) => x.value === f)!.formats[0].value;
@@ -16,6 +16,7 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
   const category = categoryOf(family);
   const families = SPORT_CATEGORIES.find((c) => c.value === category)!.families;
   const formats = SPORT_FAMILIES.find((f) => f.value === family)!.formats;
+  const pickerLabel = family === 'carte' ? 'Gioco di carte' : family === 'biliardo' ? 'Tipo di biliardo' : 'Formato';
   return (
     <View style={{ gap: 6, marginBottom: 6 }}>
       <Segmented
@@ -37,17 +38,8 @@ export function SportPicker({ value, onChange }: { value: Sport; onChange: (s: S
           />
         </>
       )}
-      {isGameFamily(family) ? (
-        <>
-          <Muted>{family === 'carte' ? 'Gioco di carte' : 'Tipo di biliardo'}</Muted>
-          <Dropdown label={family === 'carte' ? 'Gioco di carte' : 'Tipo di biliardo'} options={formats} value={value} onChange={onChange} />
-        </>
-      ) : (
-        <>
-          <Muted>Formato</Muted>
-          <Segmented options={formats} value={value} onChange={onChange} />
-        </>
-      )}
+      <Muted>{pickerLabel}</Muted>
+      <Dropdown label={pickerLabel} options={formats} value={value} onChange={onChange} />
     </View>
   );
 }

@@ -14,10 +14,10 @@ export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { val
     value: 'calcio',
     label: 'Calcio',
     formats: [
-      { value: 'calcio5', label: 'a 5' },
-      { value: 'calcio7', label: 'a 7' },
-      { value: 'calcio8', label: 'a 8' },
-      { value: 'calcio11', label: 'a 11' },
+      { value: 'calcio5', label: 'Calcio a 5', hint: 'Calcetto' },
+      { value: 'calcio7', label: 'Calcio a 7' },
+      { value: 'calcio8', label: 'Calcio a 8' },
+      { value: 'calcio11', label: 'Calcio a 11' },
     ],
   },
   {
@@ -25,7 +25,7 @@ export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { val
     label: 'Basket',
     formats: [
       { value: 'basket5', label: '5 contro 5' },
-      { value: 'basket3', label: '3x3' },
+      { value: 'basket3', label: '3x3', hint: 'Su mezzo campo, un canestro' },
     ],
   },
   {
@@ -36,7 +36,8 @@ export const SPORT_FAMILIES: { value: SportFamily; label: string; formats: { val
       { value: 'briscola', label: 'Briscola' },
       { value: 'scopa', label: 'Scopa' },
       { value: 'scala40', label: 'Scala 40' },
-      { value: 'carte', label: 'Giochiamo un po’ a tutto', hint: 'Briscola, scopa e scala 40: il gioco si sceglie a ogni partita' },
+      { value: 'burraco', label: 'Burraco' },
+      { value: 'carte', label: 'Giochiamo un po’ a tutto', hint: 'Briscola, scopa, scala 40 e burraco: il gioco si sceglie a ogni partita' },
     ],
   },
   {
@@ -62,7 +63,7 @@ export const SPORT_CATEGORIES: { value: SportCategory; label: string; families: 
 ];
 export const categoryOf = (family: SportFamily): SportCategory => (isGameFamily(family) ? 'giochi' : 'sport');
 
-const SINGLE_GAMES: Sport[] = ['briscola', 'scopa', 'scala40', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker'];
+const SINGLE_GAMES: Sport[] = ['briscola', 'scopa', 'scala40', 'burraco', 'pool', 'birilli5', 'goriziana', 'carambola', 'snooker'];
 
 /** Gioco del gruppo, se il gruppo è di un gioco solo (es. briscola, pool) */
 export function cardGameOf(sport: Sport | null | undefined): CardGame | null {
@@ -70,7 +71,7 @@ export function cardGameOf(sport: Sport | null | undefined): CardGame | null {
 }
 
 export function sportFamily(sport: Sport | null | undefined): SportFamily {
-  if (sport === 'carte' || sport === 'briscola' || sport === 'scopa' || sport === 'scala40') return 'carte';
+  if (sport === 'carte' || sport === 'briscola' || sport === 'scopa' || sport === 'scala40' || sport === 'burraco') return 'carte';
   if (sport === 'biliardo' || cardGameOf(sport)) return 'biliardo';
   return sport?.startsWith('basket') ? 'basket' : 'calcio';
 }

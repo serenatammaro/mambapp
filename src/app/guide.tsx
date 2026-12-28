@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
       'MambApp non è solo per il calcio. Ogni squadra o gruppo sceglie cosa fa, tra due sezioni: Sport e Giochi.',
       'Calcio (a 5, 7, 8 o 11): convocazioni, risultati e marcatrici e marcatori.',
       'Basket (5 contro 5 o 3x3): ruoli del basket, punti della squadra e di ogni persona.',
-      'Giochi: carte (briscola, scopa, scala 40) e biliardo (pool, all’italiana a 5 birilli, goriziana, carambola, snooker). Un gruppo può fare un gioco solo oppure “Giochiamo un po’ a tutto” (il gioco si sceglie a ogni partita). Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
+      'Giochi: carte (briscola, scopa, scala 40, burraco) e biliardo (pool, all’italiana a 5 birilli, goriziana, carambola, snooker). Un gruppo può fare un gioco solo oppure “Giochiamo un po’ a tutto” (il gioco si sceglie a ogni partita). Serate di gioco e tornei nel calendario, partite segnate con i punti e classifiche del gruppo.',
       'Tutto il resto vale per tutti: bacheca, multe, notifiche, lavandaia e Secret Santa. Se fai parte sia di squadre sportive sia di gruppi di gioco, in “Le tue squadre” e nel Profilo li trovi divisi in Sport e Giochi.',
     ],
   },
@@ -100,7 +100,7 @@ const SECTIONS: Section[] = [
     steps: [
       'Admin e mister creano nel calendario una “Serata di gioco” o un “Torneo” e convocano come sempre.',
       'Dal giorno della serata chiunque del gruppo apre l’evento e tocca “Segna una partita”: nei gruppi a più giochi sceglie il gioco (negli altri è già scelto), poi chi gioca (uno contro uno o in coppia; nella scala 40 da 2 a 6 persone, anche chi non ha l’app) e i punti.',
-      'Briscola e scopa: vince chi fa più punti (a pari punti è pareggio). Scala 40: i punti sono di penalità, vince chi ne ha meno.',
+      'Briscola, scopa e burraco: vince chi fa più punti (a pari punti è pareggio). Scala 40: i punti sono di penalità, vince chi ne ha meno.',
       'Biliardo, uno contro uno o in coppia: nel pool si segnano le partite vinte da ognuno (es. al meglio di 5); all’italiana, goriziana, carambola e snooker i punti finali. Vince chi ne ha di più, a pari punti è pareggio.',
       'Una partita la modifica o la elimina chi l’ha segnata, l’admin o il mister.',
       'In Home, “Classifiche”: 3 punti a vittoria e 1 a pareggio, per serate o tornei (e per gioco, nei gruppi a più giochi). In coppia la vittoria conta per tutte e due.',

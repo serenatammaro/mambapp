@@ -1,7 +1,7 @@
 // Tipi che rispecchiano le tabelle in supabase/migrations/
 
 export type MemberStatus = 'pending' | 'active';
-export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11' | 'basket5' | 'basket3' | 'carte' | 'briscola' | 'scopa' | 'scala40'
+export type Sport = 'calcio5' | 'calcio7' | 'calcio8' | 'calcio11' | 'basket5' | 'basket3' | 'carte' | 'briscola' | 'scopa' | 'scala40' | 'burraco'
   | 'biliardo' | 'pool' | 'birilli5' | 'goriziana' | 'carambola' | 'snooker';
 export type Position =
   | 'portiere' | 'difensore' | 'centrocampista' | 'attaccante' | 'universale'
@@ -182,6 +182,7 @@ export const SPORT_LABELS: Record<Sport, string> = {
   briscola: 'Briscola',
   scopa: 'Scopa',
   scala40: 'Scala 40',
+  burraco: 'Burraco',
   biliardo: 'Biliardo',
   pool: 'Pool',
   birilli5: 'Biliardo all’italiana',
